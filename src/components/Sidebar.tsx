@@ -11,7 +11,6 @@ import {
   LayoutGrid,
   LogOut,
   Package,
-  QrCode,
   Receipt,
   Scissors,
   Shield,
@@ -38,7 +37,6 @@ export type NavTab =
   | 'finance'
   | 'clients'
   | 'staff'
-  | 'bnb-config'
   | 'audit';
 
 interface SidebarProps {
@@ -300,17 +298,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span className="flex items-center gap-3">
                 <Shield className="w-4 h-4 shrink-0" />
                 <span className="whitespace-nowrap">EQUIPO / STAFF</span>
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleNav('bnb-config')}
-              className={navItemClass(activeTab === 'bnb-config')}
-            >
-              <span className="flex items-center gap-3">
-                <QrCode className="w-4 h-4 shrink-0" />
-                <span className="whitespace-nowrap">PAGO QR BNB / API</span>
               </span>
             </button>
 

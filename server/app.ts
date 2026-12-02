@@ -1,15 +1,6 @@
 import crypto from 'crypto';
 import dotenv from 'dotenv';
 import express, { Express, NextFunction, Request, Response } from 'express';
-import {
-  cancelBnbQr,
-  checkBnbQrStatus,
-  generateBnbQr,
-  getBnbBearerToken,
-  processBnbNotification,
-  simulateBnbPayment,
-  updateBnbRemoteCredentials,
-} from './bnbService.js';
 import { buildLaravelProjectZip } from './laravelExport.js';
 import {
   appendAuditLog,
@@ -547,37 +538,6 @@ export function createExpressApp(): Express {
   app.post('/api/auth/logout', (req, res) => {
     clearSessionCookie(req, res);
     res.json({ ok: true });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Public Webhook for BNB Open Banking QR Notification V2
-  // ---------------------------------------------------------------------------
-  app.post('/api/bnb/ReceiveNotification', (req, res) => {
-    const webhookSecret = (process.env.BNB_WEBHOOK_SECRET || '').trim();
-    if (webhookSecret) {
-      const provided = String(req.headers['x-bnb-secret'] || req.query.secret || '');
-      const a = Buffer.from(provided);
-      const b = Buffer.from(webhookSecret);
-      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-        res.status(401).json({ success: false, message: 'Firma webhook inválida.' });
-        return;
-      }
-    }
-
-    const result = processBnbNotification(req.body || {});
-    if (result.success && result.transaction) {
-      appendAuditLog(
-        'BNB_QR',
-        'Notificación ReceiveNotification',
-        `QR #${result.transaction.qrId} pagado por ${result.transaction.originName} (Voucher ${result.transaction.voucherId})`,
-        'Webhook BNB',
-        'API_MARKET'
-      );
-    }
-    res.status(result.success ? 200 : 400).json({
-      success: result.success,
-      message: result.message,
-    });
   });
 
   // ---------------------------------------------------------------------------
@@ -1571,118 +1531,6 @@ export function createExpressApp(): Express {
     shift.closeNotes = closeNotes;
     saveDb(db);
     res.json(shift);
-  });
-
-  // BNB Open Banking Pago QR Routes
-  app.post('/api/bnb/config', requireAuth, (req: AuthenticatedRequest, res) => {
-    if (req.user?.role !== 'ADMIN') {
-      res.status(403).json({ error: 'Solo administradores pueden configurar BNB QR.' });
-      return;
-    }
-    const db = getDb();
-    const { mode, baseUrl, accountId, authorizationId, destinationAccountId } = req.body as {
-      mode?: 'SIMULADOR' | 'BNB_API';
-      baseUrl?: string;
-      accountId?: string;
-      authorizationId?: string;
-      destinationAccountId?: string;
-    };
-    if (mode) db.bnbConfig.mode = mode;
-    if (baseUrl) db.bnbConfig.baseUrl = String(baseUrl).trim();
-    if (destinationAccountId) db.bnbConfig.destinationAccountId = String(destinationAccountId).trim();
-    if (accountId !== undefined && accountId.trim() !== '') db.bnbConfig.accountId = accountId.trim();
-    if (authorizationId !== undefined && authorizationId.trim() !== '') {
-      db.bnbConfig.authorizationId = authorizationId.trim();
-    }
-    saveDb(db);
-    res.json(getBnbPublicConfig());
-  });
-
-  app.post('/api/bnb/test-token', requireAuth, requireRoles(...OPERATIONAL_ROLES), async (_req, res) => {
-    const db = getDb();
-    if (db.bnbConfig.mode === 'SIMULADOR') {
-      db.bnbConfig.lastTokenCheckAt = new Date().toISOString();
-      saveDb(db);
-      res.json({
-        success: true,
-        mode: 'SIMULADOR',
-        message: 'Emulador BNB Open Banking activo (Service 5 /auth/token simulado OK).',
-      });
-      return;
-    }
-    const result = await getBnbBearerToken();
-    res.status(result.success ? 200 : 400).json({
-      success: result.success,
-      mode: 'BNB_API',
-      message: result.success ? 'Token Bearer BNB generado correctamente.' : result.error,
-    });
-  });
-
-  app.post('/api/bnb/update-credentials', requireAuth, async (req: AuthenticatedRequest, res) => {
-    if (req.user?.role !== 'ADMIN') {
-      res.status(403).json({ error: 'Solo administradores pueden rotar credenciales BNB.' });
-      return;
-    }
-    const { actualAuthorizationId, newAuthorizationId } = req.body as {
-      actualAuthorizationId: string;
-      newAuthorizationId: string;
-    };
-    if (!newAuthorizationId || newAuthorizationId.length < 15) {
-      res.status(400).json({
-        error:
-          'El nuevo authorizationId debe tener mínimo 15 caracteres, letra, número y símbolo especial.',
-      });
-      return;
-    }
-    const result = await updateBnbRemoteCredentials(actualAuthorizationId, newAuthorizationId);
-    res.status(result.success ? 200 : 400).json(result);
-  });
-
-  app.post('/api/bnb/generate-qr', requireAuth, requireRoles(...OPERATIONAL_ROLES), async (req, res) => {
-    const { amount, gloss, additionalData, currency, singleUse, expirationDate } = req.body as {
-      amount: number;
-      gloss: string;
-      additionalData?: string;
-      currency?: 'BOB' | 'USD';
-      singleUse?: boolean;
-      expirationDate?: string;
-    };
-    if (!Number.isFinite(Number(amount)) || Number(amount) <= 0) {
-      res.status(400).json({ error: 'El monto para el QR debe ser mayor a cero.' });
-      return;
-    }
-    const result = await generateBnbQr({
-      amount: Number(amount),
-      gloss: String(gloss || 'Venta ACERLIM'),
-      additionalData,
-      currency,
-      singleUse,
-      expirationDate,
-    });
-    if (!result.success) {
-      res.status(400).json({ error: result.error || 'Error al generar QR BNB.' });
-      return;
-    }
-    res.json(result.transaction);
-  });
-
-  app.get('/api/bnb/qr-status/:qrId', requireAuth, requireRoles(...OPERATIONAL_ROLES), async (req, res) => {
-    const qrId = Number(req.params.qrId);
-    const status = await checkBnbQrStatus(qrId);
-    res.json(status);
-  });
-
-  app.post('/api/bnb/cancel-qr/:qrId', requireAuth, requireRoles(...OPERATIONAL_ROLES), async (req, res) => {
-    const qrId = Number(req.params.qrId);
-    const result = await cancelBnbQr(qrId);
-    res.status(result.success ? 200 : 400).json(result);
-  });
-
-  app.post('/api/bnb/simulate-payment/:qrId', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req, res) => {
-    const qrId = Number(req.params.qrId);
-    const { originName, sourceBankId } = req.body as { originName?: string; sourceBankId?: number };
-    const result = simulateBnbPayment(qrId, originName, sourceBankId);
-    res.status(result.success ? 200 : 400).json(result);
   });
 
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

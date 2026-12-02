@@ -22,6 +22,8 @@ interface LoginViewProps {
   onAuthenticated: (user: StaffUser) => void;
 }
 
+const SHOW_LARAVEL_EXPORT_BUTTON = false;
+
 export const LoginView: React.FC<LoginViewProps> = ({
   requiresInitialSetup,
   contadorClaimed = false,
@@ -106,7 +108,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <p className="text-sm text-slate-200 leading-relaxed max-w-md mb-7">
                 Sistema integral <strong className="text-white">ACERLIM · Cubriendo tu Hogar</strong>{' '}
                 para venta de calaminas a medida, control de bobinas y colores RAL, corte en roladora,
-                facturación (+16%), reportes contables y Pago QR BNB.
+                facturación (+16%) y reportes contables.
               </p>
 
               {/* 4 Product Line Cards */}
@@ -393,14 +395,16 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
               {/* Secondary Buttons */}
               <div className="mt-6 pt-5 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
-                <a
-                  href="/api/export/laravel-zip"
-                  download="acerlim-laravel-11.zip"
-                  className="w-full rounded-xl bg-[#0b1324] hover:bg-[#16223d] text-white font-display font-bold text-[11px] tracking-wider uppercase py-3 px-4 flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
-                >
-                  <Download className="w-4 h-4 text-amber-400" />
-                  <span>DESCARGAR PROYECTO COMPLETO LARAVEL 11 (.ZIP)</span>
-                </a>
+                {SHOW_LARAVEL_EXPORT_BUTTON && (
+                  <a
+                    href="/api/export/laravel-zip"
+                    download="acerlim-laravel-11.zip"
+                    className="w-full rounded-xl bg-[#0b1324] hover:bg-[#16223d] text-white font-display font-bold text-[11px] tracking-wider uppercase py-3 px-4 flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
+                  >
+                    <Download className="w-4 h-4 text-amber-400" />
+                    <span>DESCARGAR PROYECTO COMPLETO LARAVEL 11 (.ZIP)</span>
+                  </a>
+                )}
 
                 <button
                   type="button"

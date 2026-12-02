@@ -14,7 +14,6 @@ import { InventoryView } from './components/InventoryView';
 import { InvoicingControlView } from './components/InvoicingControlView';
 import { LoginView } from './components/LoginView';
 import {
-  BnbConfigView,
   ClientsView,
   FinanceReportsView,
   PurchasesView,
@@ -29,8 +28,6 @@ import { TopHeader } from './components/TopHeader';
 import { apiFetch, setInMemoryToken } from './lib/api';
 import type {
   AuditLogEntry,
-  BnbPublicConfig,
-  BnbQrTransaction,
   Branch,
   CashRegisterShift,
   Client,
@@ -56,10 +53,8 @@ interface BootstrapPayload {
   transfers: StockTransfer[];
   purchases: PurchaseOrder[];
   shifts: CashRegisterShift[];
-  qrTransactions: BnbQrTransaction[];
   auditLogs: AuditLogEntry[];
   staff: StaffUser[];
-  bnbConfig: BnbPublicConfig;
 }
 
 function escapeCsvCell(val: unknown): string {
@@ -443,14 +438,6 @@ export default function App() {
                 staff={data.staff}
                 branches={data.branches}
                 currentUser={user}
-                onRefresh={loadBootstrap}
-              />
-            )}
-
-            {!isAccountant && effectiveTab === 'bnb-config' && (
-              <BnbConfigView
-                config={data.bnbConfig}
-                qrTransactions={data.qrTransactions}
                 onRefresh={loadBootstrap}
               />
             )}

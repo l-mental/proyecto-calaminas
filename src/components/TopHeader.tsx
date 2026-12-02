@@ -30,6 +30,8 @@ interface TopHeaderProps {
   onNavigateCutOrders: () => void;
 }
 
+const SHOW_LARAVEL_EXPORT_BUTTON = false;
+
 export const TopHeader: React.FC<TopHeaderProps> = ({
   user,
   branches,
@@ -117,15 +119,17 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
           {!isAccountant && (
             <>
-              <a
-                href="/api/export/laravel-zip"
-                download="acerlim-laravel-11.zip"
-                title="Descargar proyecto completo en Laravel 11 (.zip)"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/70 text-[11px] font-bold tracking-wider uppercase text-[#1d4ed8] dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-950 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">LARAVEL (.ZIP)</span>
-              </a>
+              {SHOW_LARAVEL_EXPORT_BUTTON && (
+                <a
+                  href="/api/export/laravel-zip"
+                  download="acerlim-laravel-11.zip"
+                  title="Descargar proyecto completo en Laravel 11 (.zip)"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/70 text-[11px] font-bold tracking-wider uppercase text-[#1d4ed8] dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-950 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">LARAVEL (.ZIP)</span>
+                </a>
+              )}
 
               <button
                 type="button"

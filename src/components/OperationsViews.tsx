@@ -1,20 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import {
-  CheckCircle2,
-  KeyRound,
   Plus,
-  QrCode,
-  RefreshCw,
   Shield,
   Truck,
   Users,
-  Webhook,
-  XCircle,
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import {
-  BnbPublicConfig,
-  BnbQrTransaction,
   Branch,
   CALAMINA_COLORS,
   Client,
@@ -249,7 +241,7 @@ export const FinanceReportsView: React.FC<{
         </h2>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <div className="text-[11px] font-bold uppercase text-slate-400">Facturación Total</div>
           <div className="font-display font-extrabold text-2xl text-slate-900 dark:text-white mt-1 tabular-nums">
@@ -257,23 +249,12 @@ export const FinanceReportsView: React.FC<{
           </div>
           <div className="text-xs text-slate-400 mt-1">{validSales.length} ventas válidas</div>
         </div>
-        <div className="p-5 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800">
-          <div className="text-[11px] font-bold uppercase text-emerald-700 dark:text-emerald-400">
-            Recaudado QR BNB
-          </div>
-          <div className="font-display font-extrabold text-2xl text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">
-            {formatBs(summary.qrRev)}
-          </div>
-          <div className="text-xs text-emerald-700/75 mt-1">Acreditación directa en cuenta</div>
-        </div>
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-          <div className="text-[11px] font-bold uppercase text-slate-400">Efectivo &amp; Crédito</div>
+          <div className="text-[11px] font-bold uppercase text-slate-400">Ingresos en Efectivo</div>
           <div className="font-display font-extrabold text-2xl text-[#1d4ed8] mt-1 tabular-nums">
             {formatBs(summary.cashRev)}
           </div>
-          <div className="text-xs text-slate-400 mt-1">
-            Créditos por cobrar: {formatBs(summary.creditRev)}
-          </div>
+          <div className="text-xs text-slate-400 mt-1">Cobros registrados en mostrador</div>
         </div>
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <div className="text-[11px] font-bold uppercase text-slate-400">Total Metros Laminados</div>
@@ -678,256 +659,6 @@ export const StaffView: React.FC<{
           ))}
         </div>
       </section>
-    </div>
-  );
-};
-
-/* -------------------------------------------------------------------------- */
-/* 5. Configuración API Market BNB Pago QR & Monitor                          */
-/* -------------------------------------------------------------------------- */
-export const BnbConfigView: React.FC<{
-  config: BnbPublicConfig;
-  qrTransactions: BnbQrTransaction[];
-  onRefresh: () => Promise<void>;
-}> = ({ config, qrTransactions, onRefresh }) => {
-  const [mode, setMode] = useState<'SIMULADOR' | 'BNB_API'>(config.mode);
-  const [baseUrl, setBaseUrl] = useState(config.baseUrl);
-  const [accountId, setAccountId] = useState('');
-  const [authorizationId, setAuthorizationId] = useState('');
-  const [destinationAccountId, setDestinationAccountId] = useState(config.destinationAccountId);
-  const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [testing, setTesting] = useState(false);
-
-  const handleSaveConfig = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setStatusMsg(null);
-    try {
-      await apiFetch('/api/bnb/config', {
-        method: 'POST',
-        body: JSON.stringify({
-          mode,
-          baseUrl,
-          accountId,
-          authorizationId,
-          destinationAccountId,
-        }),
-      });
-      setAccountId('');
-      setAuthorizationId('');
-      await onRefresh();
-      setStatusMsg({ ok: true, text: 'Configuración BNB QR guardada en el servidor.' });
-    } catch (err) {
-      setStatusMsg({
-        ok: false,
-        text: err instanceof Error ? err.message : 'Error al guardar configuración.',
-      });
-    }
-  };
-
-  const handleTestToken = async () => {
-    setTesting(true);
-    setStatusMsg(null);
-    try {
-      const res = await apiFetch<{ success: boolean; message: string }>('/api/bnb/test-token', {
-        method: 'POST',
-      });
-      setStatusMsg({ ok: res.success, text: res.message });
-    } catch (err) {
-      setStatusMsg({
-        ok: false,
-        text: err instanceof Error ? err.message : 'No se pudo obtener token BNB.',
-      });
-    } finally {
-      setTesting(false);
-    }
-  };
-
-  const webhookFullUrl = `${window.location.origin}${config.webhookPath}`;
-
-  return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-[11px] font-bold tracking-wider uppercase text-[#009b3a]">
-          BANCO NACIONAL DE BOLIVIA · OPEN BANKING API MARKET
-        </p>
-        <h2 className="font-display italic font-extrabold text-2xl text-slate-900 dark:text-white uppercase">
-          INTEGRACIÓN PAGO QR SIMPLE &amp; NOTIFICACIONES V2
-        </h2>
-      </div>
-
-      {statusMsg && (
-        <div
-          className={`rounded-xl px-4 py-3 text-xs font-semibold flex items-center gap-2 ${
-            statusMsg.ok
-              ? 'bg-emerald-50 border border-emerald-200 text-emerald-800'
-              : 'bg-red-50 border border-red-200 text-red-700'
-          }`}
-        >
-          {statusMsg.ok ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-          ) : (
-            <XCircle className="w-4 h-4 shrink-0" />
-          )}
-          <span>{statusMsg.text}</span>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xs space-y-4">
-          <div className="flex items-center gap-2.5">
-            <KeyRound className="w-5 h-5 text-[#009b3a]" />
-            <h3 className="font-display font-bold text-base uppercase text-slate-900 dark:text-white">
-              Credenciales y Modo de Operación
-            </h3>
-          </div>
-
-          <form onSubmit={handleSaveConfig} className="space-y-3 text-xs">
-            <div>
-              <label className="block font-bold uppercase text-slate-500 mb-1">
-                Modo de Entorno
-              </label>
-              <select
-                value={mode}
-                onChange={(e) => setMode(e.target.value as 'SIMULADOR' | 'BNB_API')}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 font-bold"
-              >
-                <option value="SIMULADOR">Simulador Local BNB (Pruebas / Demo)</option>
-                <option value="BNB_API">API Market BNB Real (Test / Producción)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block font-bold uppercase text-slate-500 mb-1">Base URL BNB</label>
-              <input
-                type="url"
-                value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 font-mono-tabular"
-              />
-            </div>
-
-            <div>
-              <label className="block font-bold uppercase text-slate-500 mb-1">
-                accountId {config.hasAccountId && <span className="text-emerald-600">(Configurado)</span>}
-              </label>
-              <input
-                type="password"
-                value={accountId}
-                onChange={(e) => setAccountId(e.target.value)}
-                placeholder="Dejar vacío para conservar actual"
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 font-mono-tabular"
-              />
-            </div>
-
-            <div>
-              <label className="block font-bold uppercase text-slate-500 mb-1">
-                authorizationId{' '}
-                {config.hasAuthorizationId && <span className="text-emerald-600">(Configurado)</span>}
-              </label>
-              <input
-                type="password"
-                value={authorizationId}
-                onChange={(e) => setAuthorizationId(e.target.value)}
-                placeholder="Dejar vacío para conservar actual"
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 font-mono-tabular"
-              />
-            </div>
-
-            <div>
-              <label className="block font-bold uppercase text-slate-500 mb-1">
-                destinationAccountId (1 = BOB, 2 = USD)
-              </label>
-              <select
-                value={destinationAccountId}
-                onChange={(e) => setDestinationAccountId(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 font-bold"
-              >
-                <option value="1">1 - Cuenta en Bolivianos (BOB)</option>
-                <option value="2">2 - Cuenta en Dólares (USD)</option>
-              </select>
-            </div>
-
-            <div className="flex gap-2 pt-1">
-              <button
-                type="submit"
-                className="flex-1 py-2.5 rounded-xl bg-[#009b3a] hover:bg-[#007f2f] text-white font-display font-bold uppercase tracking-wider cursor-pointer"
-              >
-                Guardar Config
-              </button>
-              <button
-                type="button"
-                disabled={testing}
-                onClick={handleTestToken}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold uppercase inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${testing ? 'animate-spin' : ''}`} />
-                <span>Probar Token</span>
-              </button>
-            </div>
-          </form>
-
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 text-xs space-y-1.5">
-            <div className="font-bold uppercase text-slate-500 flex items-center gap-1.5">
-              <Webhook className="w-3.5 h-3.5 text-[#009b3a]" />
-              <span>Endpoint Webhook ReceiveNotification (Para BNB)</span>
-            </div>
-            <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800 font-mono-tabular text-[11px] break-all text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
-              POST {webhookFullUrl}
-            </div>
-          </div>
-        </section>
-
-        {/* Live QR Transactions Log */}
-        <section className="lg:col-span-7 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xs space-y-4">
-          <div className="flex items-center gap-2.5">
-            <QrCode className="w-5 h-5 text-[#009b3a]" />
-            <h3 className="font-display font-bold text-base uppercase text-slate-900 dark:text-white">
-              Registro de QRs Generados ({qrTransactions.length})
-            </h3>
-          </div>
-
-          <div className="space-y-2.5 max-h-[420px] overflow-y-auto">
-            {qrTransactions.map((q) => (
-              <div
-                key={q.qrId}
-                className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3 text-xs"
-              >
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono-tabular font-bold text-slate-900 dark:text-white">
-                      QR #{q.qrId}
-                    </span>
-                    <span className="text-slate-500">· {q.gloss}</span>
-                  </div>
-                  <div className="text-[11px] text-slate-400 mt-0.5">
-                    {q.originName ? `${q.originName} (${q.sourceBankName})` : q.additionalData}
-                  </div>
-                </div>
-                <div className="text-right shrink-0">
-                  <div className="font-mono-tabular font-extrabold text-slate-900 dark:text-white">
-                    {formatBs(q.amount)}
-                  </div>
-                  <span
-                    className={`text-[10px] font-bold uppercase ${
-                      q.statusId === 2
-                        ? 'text-emerald-600'
-                        : q.statusId === 1
-                        ? 'text-amber-600'
-                        : 'text-slate-400'
-                    }`}
-                  >
-                    {q.statusId === 2
-                      ? `PAGADO · ${q.voucherId}`
-                      : q.statusId === 1
-                      ? 'NO USADO'
-                      : 'EXPIRADO'}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
     </div>
   );
 };

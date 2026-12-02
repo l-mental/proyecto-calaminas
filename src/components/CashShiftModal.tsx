@@ -162,7 +162,7 @@ export const CashShiftModal: React.FC<CashShiftModalProps> = ({
           ) : (
             <>
               {/* Summary Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700">
                   <div className="text-[10px] font-bold uppercase text-slate-400">Fondo Inicial</div>
                   <div className="font-mono-tabular font-bold text-sm text-slate-900 dark:text-white mt-1">
@@ -173,12 +173,6 @@ export const CashShiftModal: React.FC<CashShiftModalProps> = ({
                   <div className="text-[10px] font-bold uppercase text-slate-400">Ventas Efectivo</div>
                   <div className="font-mono-tabular font-bold text-sm text-emerald-600 dark:text-emerald-400 mt-1">
                     {formatBs(shift.cashSales)}
-                  </div>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700">
-                  <div className="text-[10px] font-bold uppercase text-slate-400">Cobros QR BNB</div>
-                  <div className="font-mono-tabular font-bold text-sm text-sky-600 dark:text-sky-400 mt-1">
-                    {formatBs(shift.qrSales)}
                   </div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800">

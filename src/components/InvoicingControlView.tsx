@@ -270,7 +270,7 @@ export const InvoicingControlView: React.FC<InvoicingControlViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <div className="flex items-center gap-2 text-xs">
             <span className="text-[11px] font-bold uppercase text-slate-400">Pago:</span>
-            {['ALL', 'EFECTIVO', 'QR_BNB', 'MIXTO', 'CREDITO'].map((m) => (
+            {['ALL', 'EFECTIVO'].map((m) => (
               <button
                 key={m}
                 type="button"
@@ -281,7 +281,7 @@ export const InvoicingControlView: React.FC<InvoicingControlViewProps> = ({
                     : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                 }`}
               >
-                {m === 'ALL' ? 'Todos' : m.replace('_', ' ')}
+                {m === 'ALL' ? 'Todos' : 'Efectivo'}
               </button>
             ))}
           </div>

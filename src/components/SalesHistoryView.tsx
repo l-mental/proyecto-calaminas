@@ -118,9 +118,6 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
           >
             <option value="ALL">Todos los pagos</option>
             <option value="EFECTIVO">Efectivo</option>
-            <option value="QR_BNB">Pago QR BNB</option>
-            <option value="MIXTO">Mixto</option>
-            <option value="CREDITO">Crédito</option>
           </select>
         </div>
       </div>

@@ -3,19 +3,16 @@ import {
   Building2,
   Calculator,
   CheckCircle2,
-  CreditCard,
   FileText,
   Layers,
   MapPin,
   Minus,
   Percent,
   Plus,
-  QrCode,
   Ruler,
   Scissors,
   Search,
   ShoppingCart,
-  Split,
   Sun,
   Trash2,
   Truck,
@@ -27,7 +24,6 @@ import {
 import { apiFetch } from '../lib/api';
 import {
   type BillingType,
-  BnbQrTransaction,
   CALAMINA_COLORS,
   CartItem,
   CashRegisterShift,
@@ -46,7 +42,6 @@ import {
   ProformaRecord,
   SaleRecord,
 } from '../types/calaminas';
-import { BnbQrModal } from './BnbQrModal';
 import { CalaminaProfileSVG } from './CalaminaProfileSVG';
 import { RoofVisualizerSVG } from './RoofVisualizerSVG';
 
@@ -91,7 +86,6 @@ export const PosView: React.FC<PosViewProps> = ({
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('EFECTIVO');
   const [discount, setDiscount] = useState<number>(0);
   const [freightCost, setFreightCost] = useState<number>(0);
-  const [mixedCash, setMixedCash] = useState<number>(0);
   const [priority, setPriority] = useState<'NORMAL' | 'URGENTE'>('NORMAL');
   const [deliveryType, setDeliveryType] = useState<'RETIRO_PLANTA' | 'ENVIO_OBRA'>('RETIRO_PLANTA');
   const [deliveryAddress, setDeliveryAddress] = useState('');
@@ -125,9 +119,6 @@ export const PosView: React.FC<PosViewProps> = ({
   const [newClientNit, setNewClientNit] = useState('');
   const [newClientPhone, setNewClientPhone] = useState('');
   const [newClientType, setNewClientType] = useState<Client['type']>('CONSTRUCTORA');
-
-  const [bnbQrOpen, setBnbQrOpen] = useState(false);
-  const [qrTargetAmount, setQrTargetAmount] = useState(0);
 
   useEffect(() => {
     setProfileFilter(initialProfileFilter);
@@ -292,24 +283,14 @@ export const PosView: React.FC<PosViewProps> = ({
     );
   };
 
-  const submitSale = async (qrTx?: BnbQrTransaction) => {
+  const submitSale = async () => {
     if (cart.length === 0) return;
     setSubmitting(true);
     setFeedback(null);
     try {
-      const cashPaid =
-        paymentMethod === 'EFECTIVO'
-          ? cartStats.total
-          : paymentMethod === 'MIXTO'
-          ? Math.min(cartStats.total, Math.max(0, mixedCash))
-          : 0;
-      const qrPaid =
-        paymentMethod === 'QR_BNB'
-          ? cartStats.total
-          : paymentMethod === 'MIXTO'
-          ? Number(Math.max(0, cartStats.total - cashPaid).toFixed(2))
-          : 0;
-      const creditAmount = paymentMethod === 'CREDITO' ? cartStats.total : 0;
+      const cashPaid = cartStats.total;
+      const qrPaid = 0;
+      const creditAmount = 0;
 
       const res = await apiFetch<{ sale: SaleRecord; cutOrder?: CutOrder }>('/api/sales', {
         method: 'POST',
@@ -332,7 +313,6 @@ export const PosView: React.FC<PosViewProps> = ({
           cashPaid,
           qrPaid,
           creditAmount,
-          qrId: qrTx?.qrId,
           proformaId: activeProformaId,
           deliveryType,
           deliveryAddress:
@@ -344,13 +324,11 @@ export const PosView: React.FC<PosViewProps> = ({
       setCart([]);
       setDiscount(0);
       setFreightCost(0);
-      setMixedCash(0);
       setInvoiceClientNit('');
       setInvoiceClientName('');
       setDeliveryType('RETIRO_PLANTA');
       setDeliveryAddress('');
       setActiveProformaId(undefined);
-      setBnbQrOpen(false);
 
       await onSaleCompleted(res.sale, res.cutOrder);
       setFeedback({
@@ -375,29 +353,6 @@ export const PosView: React.FC<PosViewProps> = ({
   const handleCheckoutClick = () => {
     if (cart.length === 0) return;
     setFeedback(null);
-    if (paymentMethod === 'CREDITO' && selectedClientId === 'CLI-00') {
-      setFeedback({
-        type: 'err',
-        text: 'Selecciona un cliente registrado (Constructora/Ferretería) para vender a crédito.',
-      });
-      return;
-    }
-
-    if (paymentMethod === 'QR_BNB') {
-      setQrTargetAmount(cartStats.total);
-      setBnbQrOpen(true);
-      return;
-    }
-
-    if (paymentMethod === 'MIXTO') {
-      const qrPart = Number(Math.max(0, cartStats.total - mixedCash).toFixed(2));
-      if (qrPart > 0) {
-        setQrTargetAmount(qrPart);
-        setBnbQrOpen(true);
-        return;
-      }
-    }
-
     submitSale();
   };
 
@@ -1273,66 +1228,17 @@ export const PosView: React.FC<PosViewProps> = ({
               </div>
             </div>
 
-            {/* 4 Payment Method Buttons matching Screenshot 3 */}
-            <div className="grid grid-cols-4 gap-2">
-              {[
-                { key: 'EFECTIVO' as PaymentMethod, label: 'EFECTIVO', icon: Wallet },
-                { key: 'QR_BNB' as PaymentMethod, label: 'PAGO QR', icon: QrCode },
-                { key: 'MIXTO' as PaymentMethod, label: 'MIXTO', icon: Split },
-                { key: 'CREDITO' as PaymentMethod, label: 'CRÉDITO', icon: CreditCard },
-              ].map((m) => {
-                const active = paymentMethod === m.key;
-                const Icon = m.icon;
-                return (
-                  <button
-                    key={m.key}
-                    type="button"
-                    onClick={() => setPaymentMethod(m.key)}
-                    className={`py-2.5 px-1.5 rounded-xl border flex flex-col items-center justify-center gap-1 text-[10px] font-bold tracking-wider uppercase cursor-pointer transition-colors ${
-                      active
-                        ? 'bg-[#1d4ed8] border-[#1d4ed8] text-white shadow-xs'
-                        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-blue-300'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span>{m.label}</span>
-                  </button>
-                );
-              })}
+            {/* Método de Pago: Efectivo */}
+            <div>
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('EFECTIVO')}
+                className="w-full py-2.5 px-3 rounded-xl border bg-[#1d4ed8] border-[#1d4ed8] text-white shadow-xs flex items-center justify-center gap-2 text-[11px] font-bold tracking-wider uppercase cursor-pointer transition-colors"
+              >
+                <Wallet className="w-4 h-4" />
+                <span>PAGO EN EFECTIVO</span>
+              </button>
             </div>
-
-            {paymentMethod === 'MIXTO' && cart.length > 0 && (
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 grid grid-cols-2 gap-2 text-xs">
-                <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                    Efectivo (Bs)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    max={cartStats.total}
-                    value={mixedCash}
-                    onChange={(e) => setMixedCash(Number(e.target.value) || 0)}
-                    className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 font-mono-tabular font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-400 mb-1">
-                    Saldo QR BNB (Bs)
-                  </label>
-                  <div className="px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 font-mono-tabular font-bold text-emerald-700 dark:text-emerald-300">
-                    {formatBs(Math.max(0, cartStats.total - mixedCash))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {paymentMethod === 'CREDITO' && selectedClient && (
-              <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-300">
-                Límite crédito: <strong>{formatBs(selectedClient.creditLimit)}</strong> · Deuda
-                actual: <strong>{formatBs(selectedClient.currentDebt)}</strong>
-              </div>
-            )}
 
             {/* Action Buttons */}
             <div className="space-y-2 pt-1">
@@ -1342,17 +1248,8 @@ export const PosView: React.FC<PosViewProps> = ({
                 onClick={handleCheckoutClick}
                 className="w-full py-3.5 px-4 rounded-xl bg-[#1d4ed8] hover:bg-[#1e40af] disabled:opacity-45 disabled:cursor-not-allowed text-white font-display font-bold text-xs tracking-wider uppercase flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
               >
-                {paymentMethod === 'QR_BNB' ? (
-                  <>
-                    <QrCode className="w-4 h-4" />
-                    <span>GENERAR QR BNB Y COBRAR</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>{submitting ? 'PROCESANDO...' : 'COBRAR Y ENVIAR A CORTE'}</span>
-                  </>
-                )}
+                <CheckCircle2 className="w-4 h-4" />
+                <span>{submitting ? 'PROCESANDO...' : 'COBRAR Y ENVIAR A CORTE'}</span>
               </button>
 
               <button
@@ -1970,15 +1867,6 @@ export const PosView: React.FC<PosViewProps> = ({
         </div>
       )}
 
-      {/* BNB Open Banking QR Simple Payment Modal */}
-      <BnbQrModal
-        open={bnbQrOpen}
-        amount={qrTargetAmount}
-        gloss={`ACERLIM-${new Date().getTime().toString().slice(-6)}`}
-        clientName={invoiceClientName.trim() || selectedClient?.name || 'VENTA MOSTRADOR'}
-        onClose={() => setBnbQrOpen(false)}
-        onPaymentConfirmed={(tx) => submitSale(tx)}
-      />
     </div>
   );
 };

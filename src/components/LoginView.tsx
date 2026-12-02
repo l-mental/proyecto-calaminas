@@ -46,8 +46,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
     setLoginProfile(profile);
     setError(null);
     if (profile === 'CONTADOR') {
-      setUsername('contador');
-    } else if (username === 'contador') {
+      setUsername('conta1');
+    } else if (username === 'conta1' || username === 'contador') {
       setUsername('admin');
     }
   };
@@ -257,7 +257,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
               {!setupMode && loginProfile === 'CONTADOR' && (
                 <div className="mb-4 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 p-3 text-xs text-blue-900 dark:text-blue-200">
-                  <p className="font-bold">Acceso exclusivo de Contabilidad (@contador)</p>
+                  <p className="font-bold">Acceso exclusivo de Contabilidad (conta1)</p>
                   <p className="mt-0.5 opacity-90">
                     {contadorClaimed
                       ? 'Visualiza únicamente ventas facturadas, facturas y reportes contables.'
@@ -295,7 +295,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder={loginProfile === 'CONTADOR' ? 'contador' : 'Ej. admin'}
+                    placeholder={loginProfile === 'CONTADOR' ? 'conta1' : 'Ej. admin'}
                     className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-[#1d4ed8] transition-all"
                   />
                 </div>
@@ -334,7 +334,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 {setupMode && (
                   <div>
                     <label className="block text-[11px] font-bold tracking-wider uppercase text-slate-600 dark:text-slate-400 mb-1.5">
-                      CLAVE INICIAL PARA CONTADOR (@contador, OPCIONAL)
+                      CLAVE INICIAL PARA CONTADOR (conta1, OPCIONAL)
                     </label>
                     <input
                       type="password"

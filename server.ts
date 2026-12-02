@@ -1,7 +1,7 @@
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import { createExpressApp } from './server/app';
+import { createExpressApp } from './server/app.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 

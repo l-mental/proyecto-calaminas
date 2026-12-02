@@ -17,7 +17,7 @@ import type {
   SalesSummaryBreakdown,
   StaffUser,
   StockTransfer,
-} from '../src/types/calaminas';
+} from '../src/types/calaminas.js';
 
 export interface StoredCredential {
   userId: string;
@@ -1047,7 +1047,7 @@ function createInitialSeed(): DatabaseState {
     },
     {
       id: 'USR-CONT-1',
-      username: 'contador',
+      username: 'conta1',
       fullName: 'Contador General',
       role: 'CONTADOR',
       branchId: 'SUC-01',
@@ -1096,7 +1096,7 @@ function createInitialSeed(): DatabaseState {
   ];
 
   const initialAdminPass = (process.env.ADMIN_PASSCODE || '').trim() || 'admin123';
-  const initialContadorPass = (process.env.CONTADOR_PASSCODE || '').trim() || 'admin123';
+  const initialContadorPass = (process.env.CONTADOR_PASSCODE || '').trim() || 'conta12345';
 
   return {
     adminClaimed: true,
@@ -1108,7 +1108,7 @@ function createInitialSeed(): DatabaseState {
       },
       {
         userId: 'USR-CONT-1',
-        username: 'contador',
+        username: 'conta1',
         passwordHash: hashPassword(initialContadorPass),
       },
     ],
@@ -1259,11 +1259,11 @@ function migrateDatabaseState(parsed: DatabaseState): { state: DatabaseState; ch
     changed = true;
   }
 
-  let contadorUser = parsed.staff.find((u) => u.role === 'CONTADOR');
+  let contadorUser = parsed.staff.find((u) => u.id === 'USR-CONT-1' || u.role === 'CONTADOR');
   if (!contadorUser) {
     contadorUser = {
       id: 'USR-CONT-1',
-      username: 'contador',
+      username: 'conta1',
       fullName: 'Contador General',
       role: 'CONTADOR',
       branchId: parsed.branches[0]?.id || 'SUC-01',
@@ -1271,6 +1271,16 @@ function migrateDatabaseState(parsed: DatabaseState): { state: DatabaseState; ch
       createdAt: new Date().toISOString(),
     };
     parsed.staff.push(contadorUser);
+    changed = true;
+  } else if (
+    contadorUser.id === 'USR-CONT-1' &&
+    contadorUser.username.toLowerCase() === 'contador' &&
+    !parsed.staff.some((u) => u.username.toLowerCase() === 'conta1')
+  ) {
+    contadorUser.username = 'conta1';
+    parsed.credentials = parsed.credentials.filter(
+      (c) => c.userId !== contadorUser!.id && c.username.toLowerCase() !== 'contador'
+    );
     changed = true;
   }
 
@@ -1284,7 +1294,7 @@ function migrateDatabaseState(parsed: DatabaseState): { state: DatabaseState; ch
     parsed.credentials.push({
       userId: contadorUser.id,
       username: contadorUser.username.toLowerCase(),
-      passwordHash: hashPassword((process.env.CONTADOR_PASSCODE || '').trim() || 'admin123'),
+      passwordHash: hashPassword((process.env.CONTADOR_PASSCODE || '').trim() || 'conta12345'),
     });
     changed = true;
   }

@@ -1,6 +1,6 @@
 import QRCode from 'qrcode';
-import type { BnbQrTransaction } from '../src/types/calaminas';
-import { getDb, saveDb } from './store';
+import type { BnbQrTransaction } from '../src/types/calaminas.js';
+import { getDb, saveDb } from './store.js';
 
 interface BnbAuthCache {
   token: string;

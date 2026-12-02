@@ -1833,7 +1833,7 @@ class AcerlimSeeder extends Seeder
         ]);
 
         User::create([
-            'username' => 'contador',
+            'username' => 'conta1',
             'full_name' => 'Contador General ACERLIM',
             'role' => 'CONTADOR',
             'branch_id' => $scz->id,
@@ -1998,7 +1998,7 @@ class AcerlimSeeder extends Seeder
                 <form method="POST" action="{{ route('login.post') }}" class="space-y-4">
                     @csrf
                     <div>
-                        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Usuario (admin / contador)</label>
+                        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Usuario (admin / conta1)</label>
                         <input type="text" name="username" value="{{ old('username', 'admin') }}" required class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm bg-slate-50">
                     </div>
                     <div>

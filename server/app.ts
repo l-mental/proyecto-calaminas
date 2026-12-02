@@ -9,8 +9,8 @@ import {
   processBnbNotification,
   simulateBnbPayment,
   updateBnbRemoteCredentials,
-} from './bnbService';
-import { buildLaravelProjectZip } from './laravelExport';
+} from './bnbService.js';
+import { buildLaravelProjectZip } from './laravelExport.js';
 import {
   appendAuditLog,
   computeSalesSummaryForRole,
@@ -19,7 +19,7 @@ import {
   querySalesFromDb,
   saveDb,
   verifyPassword,
-} from './store';
+} from './store.js';
 import type {
   BillingType,
   BnbPublicConfig,
@@ -37,7 +37,7 @@ import type {
   SaleRecord,
   StaffUser,
   StockTransfer,
-} from '../src/types/calaminas';
+} from '../src/types/calaminas.js';
 
 dotenv.config();
 
@@ -246,23 +246,28 @@ function recalcShiftExpectedCash(shift: CashRegisterShift): void {
 export function createExpressApp(): Express {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '4mb' }));
   app.use((req, _res, next) => {
-    if (typeof req.body === 'string') {
-      try {
-        req.body = JSON.parse(req.body);
-      } catch {
-        // leave as-is
+    const r = req as Request & { _body?: boolean };
+    if (r.body !== undefined && r.body !== null) {
+      if (typeof r.body === 'string') {
+        try {
+          r.body = r.body.trim() ? JSON.parse(r.body) : {};
+        } catch {
+          // leave as-is
+        }
+      } else if (Buffer.isBuffer(r.body)) {
+        try {
+          const text = r.body.toString('utf-8').trim();
+          r.body = text ? JSON.parse(text) : {};
+        } catch {
+          // leave as-is
+        }
       }
-    } else if (Buffer.isBuffer(req.body)) {
-      try {
-        req.body = JSON.parse(req.body.toString('utf-8'));
-      } catch {
-        // leave as-is
-      }
+      r._body = true;
     }
     next();
   });
+  app.use(express.json({ limit: '4mb' }));
 
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');

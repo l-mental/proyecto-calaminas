@@ -72,13 +72,19 @@ export function hashPassword(password: string): string {
 }
 
 export function verifyPassword(password: string, storedHash: string): boolean {
-  const parts = storedHash.split(':');
-  if (parts.length !== 2) return false;
-  const [salt, keyHex] = parts;
-  const keyBuf = Buffer.from(keyHex, 'hex');
-  const derivedBuf = crypto.scryptSync(password, salt, 64);
-  if (keyBuf.length !== derivedBuf.length) return false;
-  return crypto.timingSafeEqual(keyBuf, derivedBuf);
+  try {
+    if (!storedHash || typeof storedHash !== 'string') return false;
+    const parts = storedHash.split(':');
+    if (parts.length !== 2) return false;
+    const [salt, keyHex] = parts;
+    if (!salt || !keyHex) return false;
+    const keyBuf = Buffer.from(keyHex, 'hex');
+    const derivedBuf = crypto.scryptSync(password, salt, 64);
+    if (keyBuf.length !== derivedBuf.length) return false;
+    return crypto.timingSafeEqual(keyBuf, derivedBuf);
+  } catch {
+    return false;
+  }
 }
 
 function createExtraProducts(): Product[] {
@@ -1089,9 +1095,23 @@ function createInitialSeed(): DatabaseState {
     },
   ];
 
+  const initialAdminPass = (process.env.ADMIN_PASSCODE || '').trim() || 'admin123';
+  const initialContadorPass = (process.env.CONTADOR_PASSCODE || '').trim() || 'admin123';
+
   return {
-    adminClaimed: false,
-    credentials: [],
+    adminClaimed: true,
+    credentials: [
+      {
+        userId: 'USR-ADMIN',
+        username: 'admin',
+        passwordHash: hashPassword(initialAdminPass),
+      },
+      {
+        userId: 'USR-CONT-1',
+        username: 'contador',
+        passwordHash: hashPassword(initialContadorPass),
+      },
+    ],
     staff,
     branches,
     products,
@@ -1121,21 +1141,60 @@ function createInitialSeed(): DatabaseState {
 
 let cachedDb: DatabaseState | null = null;
 
-function migrateDatabaseState(parsed: DatabaseState): DatabaseState {
+function migrateDatabaseState(parsed: DatabaseState): { state: DatabaseState; changed: boolean } {
+  let changed = false;
   if (!Array.isArray(parsed.auditLogs)) {
     parsed.auditLogs = [];
+    changed = true;
   }
+  if (!Array.isArray(parsed.credentials)) {
+    parsed.credentials = [];
+    changed = true;
+  }
+  if (!Array.isArray(parsed.staff)) {
+    parsed.staff = [];
+    changed = true;
+  }
+  if (!Array.isArray(parsed.branches)) {
+    parsed.branches = [];
+    changed = true;
+  }
+  if (!Array.isArray(parsed.products)) {
+    parsed.products = [];
+    changed = true;
+  }
+  if (!Array.isArray(parsed.sales)) {
+    parsed.sales = [];
+    changed = true;
+  }
+  if (!Array.isArray(parsed.qrTransactions)) {
+    parsed.qrTransactions = [];
+    changed = true;
+  }
+  if (!parsed.bnbConfig) {
+    parsed.bnbConfig = {
+      mode: process.env.BNB_ACCOUNT_ID && process.env.BNB_AUTHORIZATION_ID ? 'BNB_API' : 'SIMULADOR',
+      baseUrl: process.env.BNB_BASE_URL || 'http://test.bnb.com.bo',
+      accountId: process.env.BNB_ACCOUNT_ID || '',
+      authorizationId: process.env.BNB_AUTHORIZATION_ID || '',
+      destinationAccountId: '1',
+    };
+    changed = true;
+  }
+
   const existingIds = new Set(parsed.products.map((p) => p.id));
   for (const extra of createExtraProducts()) {
     if (!existingIds.has(extra.id)) {
       parsed.products.push(extra);
+      changed = true;
     }
   }
   // Non-destructive upgrade of existing sales records to billingType/16% schema
-  parsed.sales = (parsed.sales || []).map((s) => {
+  parsed.sales = parsed.sales.map((s) => {
     if (s.billingType && typeof s.baseTotal === 'number' && typeof s.invoiceTaxAmount === 'number') {
       return s;
     }
+    changed = true;
     const inferredBilling: BillingType =
       s.billingType ||
       (s.invoiceNumber?.startsWith('NV-')
@@ -1164,9 +1223,45 @@ function migrateDatabaseState(parsed: DatabaseState): DatabaseState {
     };
   });
 
-  // Ensure default accountant user exists without overwriting existing staff or credentials
-  if (!parsed.staff.some((u) => u.role === 'CONTADOR')) {
-    parsed.staff.push({
+  // Ensure default admin & accountant users exist with initial credentials if missing
+  let adminUser = parsed.staff.find((u) => u.role === 'ADMIN');
+  if (!adminUser) {
+    adminUser = {
+      id: 'USR-ADMIN',
+      username: 'admin',
+      fullName: 'Administrador Sistema',
+      role: 'ADMIN',
+      branchId: parsed.branches[0]?.id || 'SUC-01',
+      active: true,
+      createdAt: new Date().toISOString(),
+    };
+    parsed.staff.unshift(adminUser);
+    changed = true;
+  }
+
+  if (
+    !parsed.credentials.some(
+      (c) =>
+        c.userId === adminUser!.id ||
+        c.username.toLowerCase() === adminUser!.username.toLowerCase()
+    )
+  ) {
+    parsed.credentials.push({
+      userId: adminUser.id,
+      username: adminUser.username.toLowerCase(),
+      passwordHash: hashPassword((process.env.ADMIN_PASSCODE || '').trim() || 'admin123'),
+    });
+    changed = true;
+  }
+
+  if (!parsed.adminClaimed) {
+    parsed.adminClaimed = true;
+    changed = true;
+  }
+
+  let contadorUser = parsed.staff.find((u) => u.role === 'CONTADOR');
+  if (!contadorUser) {
+    contadorUser = {
       id: 'USR-CONT-1',
       username: 'contador',
       fullName: 'Contador General',
@@ -1174,10 +1269,27 @@ function migrateDatabaseState(parsed: DatabaseState): DatabaseState {
       branchId: parsed.branches[0]?.id || 'SUC-01',
       active: true,
       createdAt: new Date().toISOString(),
-    });
+    };
+    parsed.staff.push(contadorUser);
+    changed = true;
   }
 
-  return parsed;
+  if (
+    !parsed.credentials.some(
+      (c) =>
+        c.userId === contadorUser!.id ||
+        c.username.toLowerCase() === contadorUser!.username.toLowerCase()
+    )
+  ) {
+    parsed.credentials.push({
+      userId: contadorUser.id,
+      username: contadorUser.username.toLowerCase(),
+      passwordHash: hashPassword((process.env.CONTADOR_PASSCODE || '').trim() || 'admin123'),
+    });
+    changed = true;
+  }
+
+  return { state: parsed, changed };
 }
 
 export function getDb(): DatabaseState {
@@ -1188,8 +1300,11 @@ export function getDb(): DatabaseState {
     }
     if (fs.existsSync(DB_PATH)) {
       const raw = fs.readFileSync(DB_PATH, 'utf-8');
-      const parsed = migrateDatabaseState(JSON.parse(raw) as DatabaseState);
-      cachedDb = parsed;
+      const { state, changed } = migrateDatabaseState(JSON.parse(raw) as DatabaseState);
+      cachedDb = state;
+      if (changed) {
+        saveDb(cachedDb);
+      }
       return cachedDb;
     }
   } catch {

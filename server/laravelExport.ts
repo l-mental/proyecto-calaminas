@@ -1986,7 +1986,7 @@ class AcerlimSeeder extends Seeder
                     <p class="text-sm text-slate-200 mb-6">Sistema Laravel 11 para venta de calaminas a medida, facturación (+16%), rol exclusivo Contador, control de bobinas RAL y Pago QR BNB.</p>
                 </div>
                 <div class="text-xs font-bold uppercase tracking-wider text-slate-300 border-t border-white/10 pt-4">
-                    FACTURACIÓN +16% · ROL CONTADOR AISLADO · QR BNB
+                    13 COLORES RAL · CORTE EXACTO
                 </div>
             </div>
             <div class="lg:col-span-6 p-10 flex flex-col justify-center">

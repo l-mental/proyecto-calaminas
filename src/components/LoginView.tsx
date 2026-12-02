@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowRight,
   Calculator,
@@ -37,6 +37,10 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    setSetupMode(requiresInitialSetup);
+  }, [requiresInitialSetup]);
 
   const selectLoginProfile = (profile: 'OPERATIONAL' | 'CONTADOR') => {
     setLoginProfile(profile);
@@ -195,10 +199,6 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 <Wrench className="w-3.5 h-3.5 text-amber-400" />
                 13 COLORES RAL &amp; CORTE EXACTO
               </span>
-              <span className="inline-flex items-center gap-2">
-                <Layers className="w-3.5 h-3.5 text-blue-300" />
-                FACTURACIÓN +16% · QR BNB
-              </span>
             </div>
           </div>
 
@@ -260,7 +260,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   <p className="font-bold">Acceso exclusivo de Contabilidad (@contador)</p>
                   <p className="mt-0.5 opacity-90">
                     {contadorClaimed
-                      ? 'Visualiza únicamente ventas facturadas (+16%), facturas y reportes contables.'
+                      ? 'Visualiza únicamente ventas facturadas, facturas y reportes contables.'
                       : 'Cuenta aún sin clave asignada. El Administrador puede definirla en Equipo / Staff.'}
                   </p>
                 </div>

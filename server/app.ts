@@ -247,6 +247,22 @@ export function createExpressApp(): Express {
   const app = express();
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '4mb' }));
+  app.use((req, _res, next) => {
+    if (typeof req.body === 'string') {
+      try {
+        req.body = JSON.parse(req.body);
+      } catch {
+        // leave as-is
+      }
+    } else if (Buffer.isBuffer(req.body)) {
+      try {
+        req.body = JSON.parse(req.body.toString('utf-8'));
+      } catch {
+        // leave as-is
+      }
+    }
+    next();
+  });
 
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -281,47 +297,53 @@ export function createExpressApp(): Express {
   // Authentication & First-Run Admin Claim
   // ---------------------------------------------------------------------------
   app.get('/api/auth/status', (req: AuthenticatedRequest, res) => {
-    const db = getDb();
-    const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
-    const envContadorPasscode = (process.env.CONTADOR_PASSCODE || '').trim();
-    const requiresInitialSetup = !envPasscode && !db.adminClaimed;
-    const contadorUser = db.staff.find((u) => u.role === 'CONTADOR' && u.active);
-    const contadorClaimed =
-      Boolean(envContadorPasscode) ||
-      Boolean(
-        contadorUser &&
-          db.credentials.some(
-            (c) =>
-              c.userId === contadorUser.id ||
-              c.username.toLowerCase() === contadorUser.username.toLowerCase()
-          )
-      );
+    try {
+      const db = getDb();
+      const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
+      const envContadorPasscode = (process.env.CONTADOR_PASSCODE || '').trim();
+      const requiresInitialSetup = !envPasscode && !db.adminClaimed;
+      const contadorUser = (db.staff || []).find((u) => u.role === 'CONTADOR' && u.active);
+      const contadorClaimed =
+        Boolean(envContadorPasscode) ||
+        Boolean(
+          contadorUser &&
+            (db.credentials || []).some(
+              (c) =>
+                c.userId === contadorUser.id ||
+                c.username.toLowerCase() === contadorUser.username.toLowerCase()
+            )
+        );
 
-    let currentUser: SessionPayload | null = null;
-    const authHeader = req.headers.authorization;
-    const cookies = parseCookies(req);
-    const rawToken = authHeader?.startsWith('Bearer ')
-      ? authHeader.slice(7).trim()
-      : cookies[SESSION_COOKIE_NAME];
-    if (rawToken) {
-      currentUser = verifySession(rawToken);
+      let currentUser: SessionPayload | null = null;
+      const authHeader = req.headers.authorization;
+      const cookies = parseCookies(req);
+      const rawToken = authHeader?.startsWith('Bearer ')
+        ? authHeader.slice(7).trim()
+        : cookies[SESSION_COOKIE_NAME];
+      if (rawToken) {
+        currentUser = verifySession(rawToken);
+      }
+
+      res.json({
+        requiresInitialSetup,
+        adminClaimed: db.adminClaimed || Boolean(envPasscode),
+        contadorClaimed,
+        authenticated: Boolean(currentUser),
+        user: currentUser
+          ? {
+              id: currentUser.userId,
+              username: currentUser.username,
+              fullName: currentUser.fullName,
+              role: currentUser.role,
+              branchId: currentUser.branchId,
+            }
+          : null,
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Error al verificar estado de sesión.',
+      });
     }
-
-    res.json({
-      requiresInitialSetup,
-      adminClaimed: db.adminClaimed || Boolean(envPasscode),
-      contadorClaimed,
-      authenticated: Boolean(currentUser),
-      user: currentUser
-        ? {
-            id: currentUser.userId,
-            username: currentUser.username,
-            fullName: currentUser.fullName,
-            role: currentUser.role,
-            branchId: currentUser.branchId,
-          }
-        : null,
-    });
   });
 
   app.post('/api/auth/setup-admin', (req, res) => {
@@ -423,85 +445,98 @@ export function createExpressApp(): Express {
   });
 
   app.post('/api/auth/login', (req, res) => {
-    const db = getDb();
-    const username = String(req.body?.username || '').trim().toLowerCase();
-    const password = String(req.body?.password || '');
-    const rememberMe = Boolean(req.body?.rememberMe);
+    try {
+      const db = getDb();
+      const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<
+        string,
+        unknown
+      >;
+      const username = String(body.username || '').trim().toLowerCase();
+      const password = String(body.password || '');
+      const rememberMe = Boolean(body.rememberMe);
 
-    if (!username || !password) {
-      res.status(400).json({ error: 'Ingresa usuario y clave de acceso.' });
-      return;
-    }
-
-    const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
-    const envContadorPasscode = (process.env.CONTADOR_PASSCODE || '').trim();
-    const staffMember = db.staff.find((s) => s.username.toLowerCase() === username && s.active);
-
-    if (!staffMember) {
-      res.status(401).json({ error: 'Credenciales incorrectas o usuario inactivo.' });
-      return;
-    }
-
-    let verified = false;
-    if (staffMember.role === 'ADMIN' && envPasscode) {
-      const pBuf = Buffer.from(password, 'utf-8');
-      const eBuf = Buffer.from(envPasscode, 'utf-8');
-      if (pBuf.length === eBuf.length && crypto.timingSafeEqual(pBuf, eBuf)) {
-        verified = true;
+      if (!username || !password) {
+        res.status(400).json({ error: 'Ingresa usuario y clave de acceso.' });
+        return;
       }
-    }
-    if (!verified && staffMember.role === 'CONTADOR' && envContadorPasscode) {
-      const pBuf = Buffer.from(password, 'utf-8');
-      const eBuf = Buffer.from(envContadorPasscode, 'utf-8');
-      if (pBuf.length === eBuf.length && crypto.timingSafeEqual(pBuf, eBuf)) {
-        verified = true;
-      }
-    }
 
-    if (!verified) {
-      const cred = db.credentials.find(
-        (c) => c.userId === staffMember.id || c.username.toLowerCase() === username
+      const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
+      const envContadorPasscode = (process.env.CONTADOR_PASSCODE || '').trim();
+      const staffMember = (db.staff || []).find(
+        (s) => s.username.toLowerCase() === username && s.active
       );
-      if (cred && verifyPassword(password, cred.passwordHash)) {
-        verified = true;
+
+      if (!staffMember) {
+        res.status(401).json({ error: 'Credenciales incorrectas o usuario inactivo.' });
+        return;
       }
-    }
 
-    if (!verified) {
-      res.status(401).json({ error: 'Usuario o clave de acceso incorrectos.' });
-      return;
-    }
+      let verified = false;
+      if (staffMember.role === 'ADMIN' && envPasscode) {
+        const pBuf = Buffer.from(password, 'utf-8');
+        const eBuf = Buffer.from(envPasscode, 'utf-8');
+        if (pBuf.length === eBuf.length && crypto.timingSafeEqual(pBuf, eBuf)) {
+          verified = true;
+        }
+      }
+      if (!verified && staffMember.role === 'CONTADOR' && envContadorPasscode) {
+        const pBuf = Buffer.from(password, 'utf-8');
+        const eBuf = Buffer.from(envContadorPasscode, 'utf-8');
+        if (pBuf.length === eBuf.length && crypto.timingSafeEqual(pBuf, eBuf)) {
+          verified = true;
+        }
+      }
 
-    const payload: SessionPayload = {
-      userId: staffMember.id,
-      username: staffMember.username,
-      fullName: staffMember.fullName,
-      role: staffMember.role,
-      branchId: staffMember.branchId,
-      exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
-    };
-    const token = signSession(payload);
-    if (rememberMe) {
-      setSessionCookie(req, res, token);
-    }
-    appendAuditLog(
-      'SEGURIDAD',
-      'Inicio de Sesión',
-      `Ingreso al sistema desde @${staffMember.username}`,
-      staffMember.fullName,
-      staffMember.role
-    );
+      if (!verified) {
+        const cred = (db.credentials || []).find(
+          (c) => c.userId === staffMember.id || c.username.toLowerCase() === username
+        );
+        if (cred && verifyPassword(password, cred.passwordHash)) {
+          verified = true;
+        }
+      }
 
-    res.json({
-      token,
-      user: {
-        id: staffMember.id,
+      if (!verified) {
+        res.status(401).json({ error: 'Usuario o clave de acceso incorrectos.' });
+        return;
+      }
+
+      const payload: SessionPayload = {
+        userId: staffMember.id,
         username: staffMember.username,
         fullName: staffMember.fullName,
         role: staffMember.role,
         branchId: staffMember.branchId,
-      },
-    });
+        exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
+      };
+      const token = signSession(payload);
+      if (rememberMe) {
+        setSessionCookie(req, res, token);
+      }
+      appendAuditLog(
+        'SEGURIDAD',
+        'Inicio de Sesión',
+        `Ingreso al sistema desde @${staffMember.username}`,
+        staffMember.fullName,
+        staffMember.role
+      );
+
+      res.json({
+        token,
+        user: {
+          id: staffMember.id,
+          username: staffMember.username,
+          fullName: staffMember.fullName,
+          role: staffMember.role,
+          branchId: staffMember.branchId,
+        },
+      });
+    } catch (err) {
+      console.error('Login error:', err);
+      res.status(500).json({
+        error: err instanceof Error ? err.message : 'Error interno al procesar el inicio de sesión.',
+      });
+    }
   });
 
   app.post('/api/auth/logout', (req, res) => {
@@ -1643,6 +1678,14 @@ export function createExpressApp(): Express {
     const { originName, sourceBankId } = req.body as { originName?: string; sourceBankId?: number };
     const result = simulateBnbPayment(qrId, originName, sourceBankId);
     res.status(result.success ? 200 : 400).json(result);
+  });
+
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    console.error('Unhandled API error:', err);
+    if (res.headersSent) return;
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Error interno del servidor.',
+    });
   });
 
   return app;

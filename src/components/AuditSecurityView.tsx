@@ -18,7 +18,7 @@ export const AuditSecurityView: React.FC<AuditSecurityViewProps> = ({ logs }) =>
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <p className="text-[11px] font-bold tracking-wider uppercase text-[#c2410c]">
+          <p className="text-[11px] font-bold tracking-wider uppercase text-[#1d4ed8]">
             BITÁCORA DE OPERACIONES &amp; CONTROL INTERNO
           </p>
           <h2 className="font-display italic font-extrabold text-2xl text-slate-900 dark:text-white uppercase">
@@ -58,7 +58,7 @@ export const AuditSecurityView: React.FC<AuditSecurityViewProps> = ({ logs }) =>
         </div>
 
         <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-3.5">
-          <div className="w-10 h-10 rounded-xl bg-orange-100 dark:bg-orange-950 text-[#c2410c] dark:text-orange-400 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-950 text-[#1d4ed8] dark:text-blue-400 flex items-center justify-center shrink-0">
             <Lock className="w-5 h-5" />
           </div>
           <div>

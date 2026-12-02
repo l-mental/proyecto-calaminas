@@ -70,7 +70,7 @@ export const PurchasesView: React.FC<{
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <section className="lg:col-span-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xs space-y-4">
         <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-[#c2410c] text-white flex items-center justify-center">
+          <div className="w-9 h-9 rounded-xl bg-[#1d4ed8] text-white flex items-center justify-center">
             <Truck className="w-4 h-4" />
           </div>
           <div>
@@ -159,7 +159,7 @@ export const PurchasesView: React.FC<{
           <button
             type="submit"
             disabled={saving}
-            className="w-full py-3 rounded-xl bg-[#c2410c] text-white font-display font-bold uppercase tracking-wider cursor-pointer"
+            className="w-full py-3 rounded-xl bg-[#1d4ed8] text-white font-display font-bold uppercase tracking-wider cursor-pointer"
           >
             {saving ? 'Registrando...' : 'Registrar Compra e Ingresar Bobina'}
           </button>
@@ -178,7 +178,7 @@ export const PurchasesView: React.FC<{
             >
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono-tabular font-bold text-[#c2410c]">{p.orderNumber}</span>
+                  <span className="font-mono-tabular font-bold text-[#1d4ed8]">{p.orderNumber}</span>
                   <span className="font-bold text-slate-900 dark:text-white">{p.supplier}</span>
                 </div>
                 <div className="text-slate-600 dark:text-slate-300 mt-1">{p.description}</div>
@@ -241,7 +241,7 @@ export const FinanceReportsView: React.FC<{
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-[11px] font-bold tracking-wider uppercase text-[#c2410c]">
+        <p className="text-[11px] font-bold tracking-wider uppercase text-[#1d4ed8]">
           ANÁLISIS FINANCIERO Y METRAJE VENDIDO
         </p>
         <h2 className="font-display italic font-extrabold text-2xl text-slate-900 dark:text-white uppercase">
@@ -268,7 +268,7 @@ export const FinanceReportsView: React.FC<{
         </div>
         <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <div className="text-[11px] font-bold uppercase text-slate-400">Efectivo &amp; Crédito</div>
-          <div className="font-display font-extrabold text-2xl text-[#c2410c] mt-1 tabular-nums">
+          <div className="font-display font-extrabold text-2xl text-[#1d4ed8] mt-1 tabular-nums">
             {formatBs(summary.cashRev)}
           </div>
           <div className="text-xs text-slate-400 mt-1">
@@ -306,7 +306,7 @@ export const FinanceReportsView: React.FC<{
               </div>
               <div className="flex items-center gap-6 font-mono-tabular">
                 <span className="text-slate-500">{row.meters.toFixed(1)} ml</span>
-                <span className="font-extrabold text-[#c2410c]">{formatBs(row.revenue)}</span>
+                <span className="font-extrabold text-[#1d4ed8]">{formatBs(row.revenue)}</span>
               </div>
             </div>
           ))}
@@ -354,7 +354,7 @@ export const ClientsView: React.FC<{
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <section className="lg:col-span-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xs space-y-4">
         <div className="flex items-center gap-2.5">
-          <Users className="w-5 h-5 text-[#c2410c]" />
+          <Users className="w-5 h-5 text-[#1d4ed8]" />
           <h2 className="font-display italic font-extrabold text-base text-slate-900 dark:text-white uppercase">
             NUEVO CLIENTE / OBRA
           </h2>
@@ -412,7 +412,7 @@ export const ClientsView: React.FC<{
           </div>
           <button
             type="submit"
-            className="w-full py-3 rounded-xl bg-[#c2410c] text-white font-display font-bold uppercase tracking-wider cursor-pointer"
+            className="w-full py-3 rounded-xl bg-[#1d4ed8] text-white font-display font-bold uppercase tracking-wider cursor-pointer"
           >
             Guardar Cliente
           </button>
@@ -442,7 +442,7 @@ export const ClientsView: React.FC<{
               {c.creditLimit > 0 && (
                 <div className="pt-2 border-t border-slate-200/70 dark:border-slate-700 flex justify-between font-mono-tabular">
                   <span>Crédito: {formatBs(c.creditLimit)}</span>
-                  <span className={c.currentDebt > 0 ? 'text-[#c2410c] font-bold' : 'text-emerald-600'}>
+                  <span className={c.currentDebt > 0 ? 'text-[#1d4ed8] font-bold' : 'text-emerald-600'}>
                     Deuda: {formatBs(c.currentDebt)}
                   </span>
                 </div>
@@ -470,10 +470,14 @@ export const StaffView: React.FC<{
   const [branchId, setBranchId] = useState(branches[0]?.id || 'SUC-01');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [resetTargetId, setResetTargetId] = useState<string | null>(null);
+  const [resetPasswordDraft, setResetPasswordDraft] = useState('');
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setStatusMsg(null);
     try {
       await apiFetch('/api/staff', {
         method: 'POST',
@@ -482,6 +486,7 @@ export const StaffView: React.FC<{
       setUsername('');
       setFullName('');
       setPassword('');
+      setStatusMsg('Usuario registrado correctamente.');
       await onRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al crear operador.');
@@ -496,17 +501,37 @@ export const StaffView: React.FC<{
     await onRefresh();
   };
 
+  const handleSavePassword = async (member: StaffUser) => {
+    setError(null);
+    setStatusMsg(null);
+    try {
+      await apiFetch(`/api/staff/${member.id}/password`, {
+        method: 'PATCH',
+        body: JSON.stringify({ password: resetPasswordDraft }),
+      });
+      setResetTargetId(null);
+      setResetPasswordDraft('');
+      setStatusMsg(`Clave actualizada para @${member.username}.`);
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al actualizar clave.');
+    }
+  };
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <section className="lg:col-span-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xs space-y-4">
         <div className="flex items-center gap-2.5">
-          <Shield className="w-5 h-5 text-[#c2410c]" />
+          <Shield className="w-5 h-5 text-[#1d4ed8]" />
           <h2 className="font-display italic font-extrabold text-base text-slate-900 dark:text-white uppercase">
-            CREAR OPERADOR / VENDEDOR
+            CREAR USUARIO / CONTADOR
           </h2>
         </div>
         {error && (
           <div className="p-3 rounded-xl bg-red-50 text-red-700 text-xs">{error}</div>
+        )}
+        {statusMsg && (
+          <div className="p-3 rounded-xl bg-emerald-50 text-emerald-700 text-xs">{statusMsg}</div>
         )}
         <form onSubmit={handleCreate} className="space-y-3 text-xs">
           <input
@@ -522,7 +547,7 @@ export const StaffView: React.FC<{
             required
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="Usuario de acceso (ej. maria.ventas)"
+            placeholder="Usuario de acceso (ej. contador.fiscal)"
             className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5"
           />
           <input
@@ -542,6 +567,7 @@ export const StaffView: React.FC<{
             <option value="VENDEDOR">Vendedor Mostrador</option>
             <option value="OPERADOR_CORTE">Operador de Roladora</option>
             <option value="ALMACENERO">Almacenero / Bobinas</option>
+            <option value="CONTADOR">Contador (Solo Ventas Facturadas)</option>
             <option value="ADMIN">Administrador</option>
           </select>
           <select
@@ -558,7 +584,7 @@ export const StaffView: React.FC<{
           <button
             type="submit"
             disabled={currentUser.role !== 'ADMIN'}
-            className="w-full py-3 rounded-xl bg-[#c2410c] disabled:opacity-50 text-white font-display font-bold uppercase tracking-wider cursor-pointer"
+            className="w-full py-3 rounded-xl bg-[#1d4ed8] hover:bg-[#1e40af] disabled:opacity-50 text-white font-display font-bold uppercase tracking-wider cursor-pointer"
           >
             Registrar Usuario
           </button>
@@ -567,32 +593,86 @@ export const StaffView: React.FC<{
 
       <section className="lg:col-span-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xs space-y-4">
         <h2 className="font-display italic font-extrabold text-base text-slate-900 dark:text-white uppercase">
-          EQUIPO DE PLANTA Y MOSTRADOR ({staff.length})
+          EQUIPO DE PLANTA, MOSTRADOR Y CONTABILIDAD ({staff.length})
         </h2>
         <div className="space-y-3">
           {staff.map((m) => (
             <div
               key={m.id}
-              className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3 text-xs"
+              className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 flex flex-col gap-3 text-xs"
             >
-              <div>
-                <div className="font-bold text-slate-900 dark:text-white">{m.fullName}</div>
-                <div className="text-slate-500 font-mono-tabular">
-                  @{m.username} · {m.role} · {branches.find((b) => b.id === m.branchId)?.name}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-slate-900 dark:text-white">{m.fullName}</span>
+                    {m.role === 'CONTADOR' && (
+                      <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 text-[9px] font-bold uppercase">
+                        Exclusivo Facturación
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-slate-500 font-mono-tabular mt-0.5">
+                    @{m.username} · {m.role} · {branches.find((b) => b.id === m.branchId)?.name}
+                  </div>
                 </div>
+                {currentUser.role === 'ADMIN' && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setResetTargetId(resetTargetId === m.id ? null : m.id);
+                        setResetPasswordDraft('');
+                      }}
+                      className="px-3 py-1.5 rounded-lg border border-blue-200 dark:border-blue-800 text-[#1d4ed8] dark:text-blue-400 font-bold uppercase text-[10px] hover:bg-blue-50 dark:hover:bg-blue-950/30 cursor-pointer"
+                    >
+                      Asignar Clave
+                    </button>
+                    {m.id !== currentUser.id && (
+                      <button
+                        type="button"
+                        onClick={() => toggleActive(m)}
+                        className={`px-3 py-1.5 rounded-lg font-bold uppercase text-[10px] cursor-pointer ${
+                          m.active
+                            ? 'bg-emerald-100 text-emerald-700'
+                            : 'bg-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {m.active ? 'Activo' : 'Inactivo'}
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
-              {currentUser.role === 'ADMIN' && m.id !== currentUser.id && (
-                <button
-                  type="button"
-                  onClick={() => toggleActive(m)}
-                  className={`px-3 py-1.5 rounded-lg font-bold uppercase text-[10px] cursor-pointer ${
-                    m.active
-                      ? 'bg-emerald-100 text-emerald-700'
-                      : 'bg-slate-200 text-slate-600'
-                  }`}
-                >
-                  {m.active ? 'Activo' : 'Inactivo'}
-                </button>
+
+              {currentUser.role === 'ADMIN' && resetTargetId === m.id && (
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+                  <input
+                    type="password"
+                    minLength={6}
+                    value={resetPasswordDraft}
+                    onChange={(e) => setResetPasswordDraft(e.target.value)}
+                    placeholder="Nueva clave (mín. 6 caracteres)"
+                    className="flex-1 min-w-[200px] rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    disabled={resetPasswordDraft.trim().length < 6}
+                    onClick={() => handleSavePassword(m)}
+                    className="px-3.5 py-1.5 rounded-lg bg-[#1d4ed8] disabled:opacity-50 text-white font-bold uppercase text-[10px] cursor-pointer"
+                  >
+                    Guardar Clave
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResetTargetId(null);
+                      setResetPasswordDraft('');
+                    }}
+                    className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 font-bold uppercase text-[10px] cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                </div>
               )}
             </div>
           ))}

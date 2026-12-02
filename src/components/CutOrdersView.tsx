@@ -36,7 +36,7 @@ export const CutOrdersView: React.FC<CutOrdersViewProps> = ({
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <p className="text-[11px] font-bold tracking-wider uppercase text-[#c2410c]">
+          <p className="text-[11px] font-bold tracking-wider uppercase text-[#1d4ed8]">
             PISO DE PRODUCCIÓN Y ROLADORAS
           </p>
           <h2 className="font-display italic font-extrabold text-2xl text-slate-900 dark:text-white uppercase">
@@ -52,7 +52,7 @@ export const CutOrdersView: React.FC<CutOrdersViewProps> = ({
               onClick={() => setFilter(st)}
               className={`px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase tracking-wider cursor-pointer ${
                 filter === st
-                  ? 'bg-[#c2410c] text-white'
+                  ? 'bg-[#1d4ed8] text-white'
                   : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
@@ -77,7 +77,7 @@ export const CutOrdersView: React.FC<CutOrdersViewProps> = ({
                 <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
                   <div>
                     <div className="flex items-center gap-2">
-                      <Scissors className="w-4 h-4 text-[#c2410c]" />
+                      <Scissors className="w-4 h-4 text-[#1d4ed8]" />
                       <span className="font-mono-tabular font-extrabold text-sm text-slate-900 dark:text-white">
                         {order.orderNumber}
                       </span>
@@ -104,7 +104,7 @@ export const CutOrdersView: React.FC<CutOrdersViewProps> = ({
                         ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
                         : order.status === 'EN_ROLADORA'
                         ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                        : 'bg-orange-100 text-[#c2410c] dark:bg-orange-950 dark:text-orange-300'
+                        : 'bg-blue-100 text-[#1d4ed8] dark:bg-blue-950 dark:text-blue-300'
                     }`}
                   >
                     {order.status.replace('_', ' ')}
@@ -137,7 +137,7 @@ export const CutOrdersView: React.FC<CutOrdersViewProps> = ({
                         <div className="font-extrabold text-slate-900 dark:text-white">
                           {it.quantity} uds × {it.lengthMeters.toFixed(2)} m
                         </div>
-                        <div className="text-[11px] text-[#c2410c] font-bold">
+                        <div className="text-[11px] text-[#1d4ed8] font-bold">
                           {it.totalLinearMeters} ml
                         </div>
                       </div>

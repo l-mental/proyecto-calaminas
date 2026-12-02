@@ -178,7 +178,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xs space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <p className="text-[11px] font-bold tracking-wider uppercase text-[#c2410c]">
+              <p className="text-[11px] font-bold tracking-wider uppercase text-[#1d4ed8]">
                 ALMACÉN Y STOCK · CATÁLOGO MAESTRO
               </p>
               <h2 className="font-display italic font-extrabold text-xl text-slate-900 dark:text-white uppercase">
@@ -188,7 +188,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             <button
               type="button"
               onClick={() => setNewProdOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#c2410c] hover:bg-[#9a3412] text-white font-display font-bold text-xs tracking-wider uppercase cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1d4ed8] hover:bg-[#1e40af] text-white font-display font-bold text-xs tracking-wider uppercase cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Nuevo Perfil / Ítem</span>
@@ -248,7 +248,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             step="0.5"
                             value={priceDraft}
                             onChange={(e) => setPriceDraft(e.target.value)}
-                            className="w-20 rounded-lg border border-orange-400 px-2 py-1 text-right font-mono-tabular font-bold bg-white dark:bg-slate-800"
+                            className="w-20 rounded-lg border border-blue-400 px-2 py-1 text-right font-mono-tabular font-bold bg-white dark:bg-slate-800"
                           />
                           <button
                             type="button"
@@ -265,7 +265,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             setEditingPriceId(p.id);
                             setPriceDraft(String(p.basePricePerMeter));
                           }}
-                          className="font-mono-tabular font-bold text-[#c2410c] hover:underline cursor-pointer"
+                          className="font-mono-tabular font-bold text-[#1d4ed8] hover:underline cursor-pointer"
                           title="Clic para editar precio base"
                         >
                           {formatBs(p.basePricePerMeter)}/{p.unitLabel}
@@ -289,7 +289,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xs space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <p className="text-[11px] font-bold tracking-wider uppercase text-[#c2410c]">
+              <p className="text-[11px] font-bold tracking-wider uppercase text-[#1d4ed8]">
                 MATERIA PRIMA ACERO GALVANIZADO &amp; PREPINTADO
               </p>
               <h2 className="font-display italic font-extrabold text-xl text-slate-900 dark:text-white uppercase">
@@ -299,7 +299,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             <button
               type="button"
               onClick={() => setNewCoilOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#c2410c] hover:bg-[#9a3412] text-white font-display font-bold text-xs tracking-wider uppercase cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1d4ed8] hover:bg-[#1e40af] text-white font-display font-bold text-xs tracking-wider uppercase cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               <span>Ingresar Bobina</span>
@@ -337,7 +337,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       onClick={() => handleToggleCoilStatus(coil)}
                       className={`px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider cursor-pointer ${
                         coil.status === 'EN_MAQUINA'
-                          ? 'bg-orange-100 text-[#c2410c] dark:bg-orange-950 dark:text-orange-300'
+                          ? 'bg-blue-100 text-[#1d4ed8] dark:bg-blue-950 dark:text-blue-300'
                           : coil.status === 'DISPONIBLE'
                           ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
                           : 'bg-slate-200 text-slate-500'
@@ -492,7 +492,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-xl bg-[#c2410c] hover:bg-[#9a3412] text-white font-display font-bold uppercase tracking-wider cursor-pointer"
+                className="w-full py-3 rounded-xl bg-[#1d4ed8] hover:bg-[#1e40af] text-white font-display font-bold uppercase tracking-wider cursor-pointer"
               >
                 Ejecutar Traspaso de Stock
               </button>
@@ -511,7 +511,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 >
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono-tabular font-bold text-[#c2410c]">
+                      <span className="font-mono-tabular font-bold text-[#1d4ed8]">
                         {tr.transferNumber}
                       </span>
                       <span className="font-bold text-slate-900 dark:text-white">
@@ -645,7 +645,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         }
                         className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] cursor-pointer ${
                           checked
-                            ? 'border-[#c2410c] bg-orange-50 dark:bg-orange-950/40 font-bold'
+                            ? 'border-[#1d4ed8] bg-blue-50 dark:bg-blue-950/40 font-bold'
                             : 'border-slate-200 dark:border-slate-700'
                         }`}
                       >
@@ -661,7 +661,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </div>
               <button
                 type="submit"
-                className="w-full py-3 rounded-xl bg-[#c2410c] text-white font-display font-bold uppercase tracking-wider cursor-pointer"
+                className="w-full py-3 rounded-xl bg-[#1d4ed8] text-white font-display font-bold uppercase tracking-wider cursor-pointer"
               >
                 Guardar en Catálogo
               </button>
@@ -765,7 +765,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </div>
               <button
                 type="submit"
-                className="w-full py-3 rounded-xl bg-[#c2410c] text-white font-display font-bold uppercase tracking-wider cursor-pointer"
+                className="w-full py-3 rounded-xl bg-[#1d4ed8] text-white font-display font-bold uppercase tracking-wider cursor-pointer"
               >
                 Registrar Bobina en Planta
               </button>

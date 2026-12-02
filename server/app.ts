@@ -11,8 +11,17 @@ import {
   updateBnbRemoteCredentials,
 } from './bnbService';
 import { buildLaravelProjectZip } from './laravelExport';
-import { appendAuditLog, getDb, hashPassword, saveDb, verifyPassword } from './store';
+import {
+  appendAuditLog,
+  computeSalesSummaryForRole,
+  getDb,
+  hashPassword,
+  querySalesFromDb,
+  saveDb,
+  verifyPassword,
+} from './store';
 import type {
+  BillingType,
   BnbPublicConfig,
   CartItem,
   CashRegisterShift,
@@ -157,6 +166,25 @@ function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunctio
   next();
 }
 
+const OPERATIONAL_ROLES: StaffUser['role'][] = [
+  'ADMIN',
+  'VENDEDOR',
+  'OPERADOR_CORTE',
+  'ALMACENERO',
+];
+
+function requireRoles(...allowed: StaffUser['role'][]) {
+  return (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
+    if (!req.user || !allowed.includes(req.user.role)) {
+      res.status(403).json({
+        error: 'Acceso denegado: tu perfil no tiene permisos para consultar o modificar este recurso.',
+      });
+      return;
+    }
+    next();
+  };
+}
+
 function isHttpsRequest(req: Request): boolean {
   return req.secure || req.headers['x-forwarded-proto'] === 'https' || IS_VERCEL;
 }
@@ -255,7 +283,19 @@ export function createExpressApp(): Express {
   app.get('/api/auth/status', (req: AuthenticatedRequest, res) => {
     const db = getDb();
     const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
+    const envContadorPasscode = (process.env.CONTADOR_PASSCODE || '').trim();
     const requiresInitialSetup = !envPasscode && !db.adminClaimed;
+    const contadorUser = db.staff.find((u) => u.role === 'CONTADOR' && u.active);
+    const contadorClaimed =
+      Boolean(envContadorPasscode) ||
+      Boolean(
+        contadorUser &&
+          db.credentials.some(
+            (c) =>
+              c.userId === contadorUser.id ||
+              c.username.toLowerCase() === contadorUser.username.toLowerCase()
+          )
+      );
 
     let currentUser: SessionPayload | null = null;
     const authHeader = req.headers.authorization;
@@ -270,6 +310,7 @@ export function createExpressApp(): Express {
     res.json({
       requiresInitialSetup,
       adminClaimed: db.adminClaimed || Boolean(envPasscode),
+      contadorClaimed,
       authenticated: Boolean(currentUser),
       user: currentUser
         ? {
@@ -294,6 +335,7 @@ export function createExpressApp(): Express {
     const username = String(req.body?.username || 'admin').trim().toLowerCase();
     const password = String(req.body?.password || '');
     const fullName = String(req.body?.fullName || 'Administrador Sistema').trim();
+    const contadorPassword = String(req.body?.contadorPassword || '');
     const rememberMe = Boolean(req.body?.rememberMe);
 
     if (!username || username.length < 3) {
@@ -302,6 +344,10 @@ export function createExpressApp(): Express {
     }
     if (password.length < 6) {
       res.status(400).json({ error: 'La clave inicial debe tener al menos 6 caracteres.' });
+      return;
+    }
+    if (contadorPassword && contadorPassword.length < 6) {
+      res.status(400).json({ error: 'La clave del contador debe tener al menos 6 caracteres.' });
       return;
     }
 
@@ -328,6 +374,19 @@ export function createExpressApp(): Express {
       username,
       passwordHash: hashPassword(password),
     });
+
+    if (contadorPassword.length >= 6) {
+      const contadorUser = db.staff.find((u) => u.role === 'CONTADOR');
+      if (contadorUser) {
+        db.credentials = db.credentials.filter((c) => c.userId !== contadorUser.id);
+        db.credentials.push({
+          userId: contadorUser.id,
+          username: contadorUser.username.toLowerCase(),
+          passwordHash: hashPassword(contadorPassword),
+        });
+      }
+    }
+
     db.adminClaimed = true;
     saveDb(db);
     appendAuditLog(
@@ -375,6 +434,7 @@ export function createExpressApp(): Express {
     }
 
     const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
+    const envContadorPasscode = (process.env.CONTADOR_PASSCODE || '').trim();
     const staffMember = db.staff.find((s) => s.username.toLowerCase() === username && s.active);
 
     if (!staffMember) {
@@ -386,6 +446,13 @@ export function createExpressApp(): Express {
     if (staffMember.role === 'ADMIN' && envPasscode) {
       const pBuf = Buffer.from(password, 'utf-8');
       const eBuf = Buffer.from(envPasscode, 'utf-8');
+      if (pBuf.length === eBuf.length && crypto.timingSafeEqual(pBuf, eBuf)) {
+        verified = true;
+      }
+    }
+    if (!verified && staffMember.role === 'CONTADOR' && envContadorPasscode) {
+      const pBuf = Buffer.from(password, 'utf-8');
+      const eBuf = Buffer.from(envContadorPasscode, 'utf-8');
       if (pBuf.length === eBuf.length && crypto.timingSafeEqual(pBuf, eBuf)) {
         verified = true;
       }
@@ -476,8 +543,48 @@ export function createExpressApp(): Express {
   // ---------------------------------------------------------------------------
   // Protected Bootstrap & ERP Endpoints
   // ---------------------------------------------------------------------------
-  app.get('/api/bootstrap', requireAuth, (_req, res) => {
+  app.get('/api/bootstrap', requireAuth, (req: AuthenticatedRequest, res) => {
     const db = getDb();
+    const role = req.user!.role;
+
+    // Strict backend & DB isolation for CONTADOR: only FACTURADA sales and minimal reference data
+    if (role === 'CONTADOR') {
+      const invoicedSales = querySalesFromDb('CONTADOR', { billingType: 'FACTURADA' });
+      const invoicedSaleIds = new Set(invoicedSales.map((s) => s.id));
+      const sanitizedClients = db.clients.map((c) => ({
+        ...c,
+        creditLimit: 0,
+        currentDebt: 0,
+      }));
+      const invoicedQrs = db.qrTransactions.filter(
+        (q) => q.saleId && invoicedSaleIds.has(q.saleId)
+      );
+      res.json({
+        branches: db.branches,
+        products: [],
+        coils: [],
+        clients: sanitizedClients,
+        sales: invoicedSales,
+        proformas: [],
+        cutOrders: [],
+        transfers: [],
+        purchases: [],
+        shifts: [],
+        qrTransactions: invoicedQrs,
+        auditLogs: [],
+        staff: db.staff.filter((u) => u.id === req.user!.userId),
+        bnbConfig: {
+          mode: db.bnbConfig.mode,
+          baseUrl: '',
+          destinationAccountId: '',
+          hasAccountId: false,
+          hasAuthorizationId: false,
+          webhookPath: '',
+        },
+      });
+      return;
+    }
+
     res.json({
       branches: db.branches,
       products: db.products,
@@ -496,8 +603,144 @@ export function createExpressApp(): Express {
     });
   });
 
+  // ---------------------------------------------------------------------------
+  // Accounting & Role-Enforced Sales Query / Summary / Reports APIs
+  // ---------------------------------------------------------------------------
+  app.get('/api/sales', requireAuth, (req: AuthenticatedRequest, res) => {
+    const role = req.user!.role;
+    const requestedBilling = req.query.billingType
+      ? String(req.query.billingType).toUpperCase()
+      : undefined;
+
+    if (role === 'CONTADOR' && requestedBilling && requestedBilling !== 'FACTURADA') {
+      res.status(403).json({
+        error: 'Acceso denegado: el rol Contador solo puede consultar ventas facturadas.',
+      });
+      return;
+    }
+
+    const billingType: BillingType | 'ALL' =
+      role === 'CONTADOR'
+        ? 'FACTURADA'
+        : requestedBilling === 'FACTURADA' || requestedBilling === 'NO_FACTURADA'
+        ? requestedBilling
+        : 'ALL';
+
+    const sales = querySalesFromDb(role, {
+      fromDate: req.query.fromDate ? String(req.query.fromDate) : undefined,
+      toDate: req.query.toDate ? String(req.query.toDate) : undefined,
+      clientId: req.query.clientId ? String(req.query.clientId) : undefined,
+      billingType,
+      branchId: req.query.branchId ? String(req.query.branchId) : undefined,
+      paymentMethod: req.query.paymentMethod ? String(req.query.paymentMethod) : undefined,
+      search: req.query.search ? String(req.query.search) : undefined,
+      includeCancelled: req.query.includeCancelled !== 'false',
+    });
+
+    res.json({ sales });
+  });
+
+  app.get('/api/sales/invoiced', requireAuth, (req: AuthenticatedRequest, res) => {
+    const filters = {
+      fromDate: req.query.fromDate ? String(req.query.fromDate) : undefined,
+      toDate: req.query.toDate ? String(req.query.toDate) : undefined,
+      clientId: req.query.clientId ? String(req.query.clientId) : undefined,
+      branchId: req.query.branchId ? String(req.query.branchId) : undefined,
+      paymentMethod: req.query.paymentMethod ? String(req.query.paymentMethod) : undefined,
+      search: req.query.search ? String(req.query.search) : undefined,
+    };
+
+    const sales = querySalesFromDb(req.user!.role, {
+      ...filters,
+      billingType: 'FACTURADA',
+      includeCancelled: req.query.includeCancelled !== 'false',
+    });
+    const summary = computeSalesSummaryForRole('CONTADOR', filters);
+    res.json({ sales, summary });
+  });
+
+  app.get('/api/sales/summary', requireAuth, (req: AuthenticatedRequest, res) => {
+    const role = req.user!.role;
+    if (role === 'CONTADOR') {
+      res.status(403).json({
+        error:
+          'Acceso denegado: el rol Contador no tiene autorización para ver ventas no facturadas ni totales generales.',
+      });
+      return;
+    }
+
+    const summary = computeSalesSummaryForRole(role, {
+      fromDate: req.query.fromDate ? String(req.query.fromDate) : undefined,
+      toDate: req.query.toDate ? String(req.query.toDate) : undefined,
+      clientId: req.query.clientId ? String(req.query.clientId) : undefined,
+      branchId: req.query.branchId ? String(req.query.branchId) : undefined,
+      paymentMethod: req.query.paymentMethod ? String(req.query.paymentMethod) : undefined,
+      search: req.query.search ? String(req.query.search) : undefined,
+    });
+    res.json(summary);
+  });
+
+  app.get('/api/reports/sales', requireAuth, (req: AuthenticatedRequest, res) => {
+    const role = req.user!.role;
+    const requestedBilling = req.query.billingType
+      ? String(req.query.billingType).toUpperCase()
+      : role === 'CONTADOR'
+      ? 'FACTURADA'
+      : 'ALL';
+
+    if (role === 'CONTADOR' && requestedBilling !== 'FACTURADA') {
+      res.status(403).json({
+        error:
+          'Acceso denegado: los reportes del Contador están restringidos exclusivamente a ventas facturadas.',
+      });
+      return;
+    }
+
+    const billingType: BillingType | 'ALL' =
+      role === 'CONTADOR'
+        ? 'FACTURADA'
+        : requestedBilling === 'FACTURADA' || requestedBilling === 'NO_FACTURADA'
+        ? requestedBilling
+        : 'ALL';
+
+    const filters = {
+      fromDate: req.query.fromDate ? String(req.query.fromDate) : undefined,
+      toDate: req.query.toDate ? String(req.query.toDate) : undefined,
+      clientId: req.query.clientId ? String(req.query.clientId) : undefined,
+      branchId: req.query.branchId ? String(req.query.branchId) : undefined,
+      paymentMethod: req.query.paymentMethod ? String(req.query.paymentMethod) : undefined,
+      search: req.query.search ? String(req.query.search) : undefined,
+    };
+
+    const sales = querySalesFromDb(role, {
+      ...filters,
+      billingType,
+      includeCancelled: req.query.includeCancelled !== 'false',
+    });
+    const summary = computeSalesSummaryForRole(role, filters);
+
+    res.json({ sales, summary });
+  });
+
+  app.get('/api/sales/:id', requireAuth, (req: AuthenticatedRequest, res) => {
+    const role = req.user!.role;
+    const db = getDb();
+    const sale = db.sales.find((s) => s.id === req.params.id);
+    if (!sale) {
+      res.status(404).json({ error: 'Venta no encontrada.' });
+      return;
+    }
+    if (role === 'CONTADOR' && sale.billingType !== 'FACTURADA') {
+      res.status(403).json({
+        error: 'Acceso denegado: el rol Contador no puede acceder a ventas no facturadas.',
+      });
+      return;
+    }
+    res.json(sale);
+  });
+
   // Products CRUD
-  app.post('/api/products', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.post('/api/products', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req: AuthenticatedRequest, res) => {
     const db = getDb();
     const body = req.body as Partial<Product>;
     if (!body.name || !body.sku || !body.profileType) {
@@ -535,7 +778,7 @@ export function createExpressApp(): Express {
     res.json(newProd);
   });
 
-  app.patch('/api/products/:id', requireAuth, (req, res) => {
+  app.patch('/api/products/:id', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req, res) => {
     const db = getDb();
     const prod = db.products.find((p) => p.id === req.params.id);
     if (!prod) {
@@ -555,7 +798,7 @@ export function createExpressApp(): Express {
   });
 
   // Coils CRUD
-  app.post('/api/coils', requireAuth, (req, res) => {
+  app.post('/api/coils', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req, res) => {
     const db = getDb();
     const b = req.body as Partial<CoilStock>;
     if (!b.coilCode || !b.colorCode || !b.gauge || !b.branchId) {
@@ -582,7 +825,7 @@ export function createExpressApp(): Express {
     res.json(coil);
   });
 
-  app.patch('/api/coils/:id', requireAuth, (req, res) => {
+  app.patch('/api/coils/:id', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req, res) => {
     const db = getDb();
     const coil = db.coils.find((c) => c.id === req.params.id);
     if (!coil) {
@@ -598,8 +841,8 @@ export function createExpressApp(): Express {
     res.json(coil);
   });
 
-  // Sales Checkout
-  app.post('/api/sales', requireAuth, (req: AuthenticatedRequest, res) => {
+  // Sales Checkout (Server-enforced +16% calculation for FACTURADA)
+  app.post('/api/sales', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req: AuthenticatedRequest, res) => {
     const db = getDb();
     const body = req.body as {
       branchId: string;
@@ -607,6 +850,9 @@ export function createExpressApp(): Express {
       items: CartItem[];
       discount?: number;
       freightCost?: number;
+      billingType?: BillingType;
+      clientNitOverride?: string;
+      clientNameOverride?: string;
       paymentMethod: PaymentMethod;
       cashPaid?: number;
       qrPaid?: number;
@@ -624,17 +870,36 @@ export function createExpressApp(): Express {
       return;
     }
 
+    const billingType: BillingType =
+      body.billingType === 'FACTURADA' ? 'FACTURADA' : 'NO_FACTURADA';
+
     const branch = db.branches.find((b) => b.id === body.branchId) || db.branches[0];
     const client = db.clients.find((c) => c.id === body.clientId) || db.clients[0];
 
-    const subtotal = Number(body.items.reduce((acc, it) => acc + it.subtotal, 0).toFixed(2));
+    const subtotal = Number(
+      body.items.reduce((acc, it) => acc + Math.max(0, Number(it.subtotal || 0)), 0).toFixed(2)
+    );
     const discount = Math.max(0, Number(body.discount || 0));
     const freightCost = Math.max(0, Number(body.freightCost || 0));
-    const total = Number(Math.max(0, subtotal - discount + freightCost).toFixed(2));
+    const baseTotal = Number(Math.max(0, subtotal - discount + freightCost).toFixed(2));
+    const invoiceTaxRate = billingType === 'FACTURADA' ? 0.16 : 0;
+    const invoiceTaxAmount =
+      billingType === 'FACTURADA' ? Number((baseTotal * 0.16).toFixed(2)) : 0;
+    const total = Number((baseTotal + invoiceTaxAmount).toFixed(2));
 
-    const cashPaid = Number(body.cashPaid ?? (body.paymentMethod === 'EFECTIVO' ? total : 0));
-    const qrPaid = Number(body.qrPaid ?? (body.paymentMethod === 'QR_BNB' ? total : 0));
-    const creditAmount = Number(body.creditAmount ?? (body.paymentMethod === 'CREDITO' ? total : 0));
+    let cashPaid = 0;
+    let qrPaid = 0;
+    let creditAmount = 0;
+    if (body.paymentMethod === 'EFECTIVO') {
+      cashPaid = total;
+    } else if (body.paymentMethod === 'QR_BNB') {
+      qrPaid = total;
+    } else if (body.paymentMethod === 'CREDITO') {
+      creditAmount = total;
+    } else if (body.paymentMethod === 'MIXTO') {
+      cashPaid = Number(Math.min(total, Math.max(0, Number(body.cashPaid || 0))).toFixed(2));
+      qrPaid = Number(Math.max(0, total - cashPaid).toFixed(2));
+    }
 
     if (body.paymentMethod === 'CREDITO' && client.id === 'CLI-00') {
       res.status(400).json({ error: 'Las ventas a crédito requieren seleccionar un cliente registrado.' });
@@ -642,8 +907,18 @@ export function createExpressApp(): Express {
     }
 
     const invoiceSeq = db.nextInvoiceSeq++;
-    const invoiceNumber = `FAC-${String(invoiceSeq).padStart(6, '0')}`;
+    const invoicePrefix = billingType === 'FACTURADA' ? 'FAC' : 'NV';
+    const invoiceNumber = `${invoicePrefix}-${String(invoiceSeq).padStart(6, '0')}`;
     const saleId = `SALE-${Date.now().toString(36).toUpperCase()}`;
+
+    const resolvedClientName =
+      billingType === 'FACTURADA' && body.clientNameOverride?.trim()
+        ? body.clientNameOverride.trim().toUpperCase()
+        : client.name;
+    const resolvedClientNit =
+      billingType === 'FACTURADA' && body.clientNitOverride?.trim()
+        ? body.clientNitOverride.trim()
+        : client.nitCi;
 
     const linkedQr = body.qrId ? db.qrTransactions.find((q) => q.qrId === body.qrId) : undefined;
     if (linkedQr) {
@@ -702,7 +977,7 @@ export function createExpressApp(): Express {
         invoiceNumber,
         branchId: branch.id,
         branchName: branch.name,
-        clientName: client.name,
+        clientName: resolvedClientName,
         createdAt: new Date().toISOString(),
         status: 'PENDIENTE',
         machine,
@@ -739,8 +1014,8 @@ export function createExpressApp(): Express {
       operatorId: req.user?.userId || 'USR-ADMIN',
       operatorName: req.user?.fullName || 'Operador',
       clientId: client.id,
-      clientName: client.name,
-      clientNit: client.nitCi,
+      clientName: resolvedClientName,
+      clientNit: resolvedClientNit,
       items: body.items,
       totalLinearMeters,
       totalAreaSqm,
@@ -748,6 +1023,10 @@ export function createExpressApp(): Express {
       subtotal,
       discount,
       freightCost,
+      baseTotal,
+      billingType,
+      invoiceTaxRate,
+      invoiceTaxAmount,
       total,
       paymentMethod: body.paymentMethod,
       cashPaid,
@@ -787,14 +1066,14 @@ export function createExpressApp(): Express {
     appendAuditLog(
       'VENTAS',
       `Venta ${sale.invoiceNumber}`,
-      `${sale.clientName} · Bs ${sale.total.toFixed(2)} (${sale.paymentMethod})`,
+      `${sale.clientName} · ${billingType === 'FACTURADA' ? 'FACTURADA (+16%)' : 'NO FACTURADA'} · Bs ${sale.total.toFixed(2)} (${sale.paymentMethod})`,
       sale.operatorName,
       req.user?.role || 'VENDEDOR'
     );
     res.json({ sale, cutOrder: createdCutOrder });
   });
 
-  app.patch('/api/sales/:id/dispatch', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.patch('/api/sales/:id/dispatch', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req: AuthenticatedRequest, res) => {
     const db = getDb();
     const sale = db.sales.find((s) => s.id === req.params.id);
     if (!sale) {
@@ -814,7 +1093,7 @@ export function createExpressApp(): Express {
     res.json(sale);
   });
 
-  app.post('/api/sales/:id/cancel', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.post('/api/sales/:id/cancel', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req: AuthenticatedRequest, res) => {
     const db = getDb();
     const sale = db.sales.find((s) => s.id === req.params.id);
     if (!sale) {
@@ -860,7 +1139,7 @@ export function createExpressApp(): Express {
   });
 
   // Proformas
-  app.post('/api/proformas', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.post('/api/proformas', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req: AuthenticatedRequest, res) => {
     const db = getDb();
     const body = req.body as {
       branchId: string;
@@ -906,7 +1185,7 @@ export function createExpressApp(): Express {
     res.json(prof);
   });
 
-  app.delete('/api/proformas/:id', requireAuth, (req, res) => {
+  app.delete('/api/proformas/:id', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req, res) => {
     const db = getDb();
     db.proformas = db.proformas.filter((p) => p.id !== req.params.id);
     saveDb(db);
@@ -914,7 +1193,7 @@ export function createExpressApp(): Express {
   });
 
   // Cut Orders
-  app.patch('/api/cut-orders/:id', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.patch('/api/cut-orders/:id', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req: AuthenticatedRequest, res) => {
     const db = getDb();
     const order = db.cutOrders.find((c) => c.id === req.params.id);
     if (!order) {
@@ -933,7 +1212,7 @@ export function createExpressApp(): Express {
   });
 
   // Transfers
-  app.post('/api/transfers', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.post('/api/transfers', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req: AuthenticatedRequest, res) => {
     const db = getDb();
     const body = req.body as {
       fromBranchId: string;
@@ -1004,7 +1283,7 @@ export function createExpressApp(): Express {
   });
 
   // Purchases
-  app.post('/api/purchases', requireAuth, (req, res) => {
+  app.post('/api/purchases', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req, res) => {
     const db = getDb();
     const b = req.body as {
       supplier: string;
@@ -1056,7 +1335,7 @@ export function createExpressApp(): Express {
   });
 
   // Clients
-  app.post('/api/clients', requireAuth, (req, res) => {
+  app.post('/api/clients', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req, res) => {
     const db = getDb();
     const b = req.body as Partial<Client>;
     if (!b.name) {
@@ -1140,8 +1419,43 @@ export function createExpressApp(): Express {
     res.json(member);
   });
 
+  app.patch('/api/staff/:id/password', requireAuth, (req: AuthenticatedRequest, res) => {
+    if (req.user?.role !== 'ADMIN') {
+      res.status(403).json({ error: 'Solo administradores pueden asignar o restablecer claves.' });
+      return;
+    }
+    const newPassword = String(req.body?.password || '');
+    if (newPassword.length < 6) {
+      res.status(400).json({ error: 'La nueva clave debe tener al menos 6 caracteres.' });
+      return;
+    }
+    const db = getDb();
+    const member = db.staff.find((s) => s.id === req.params.id);
+    if (!member) {
+      res.status(404).json({ error: 'Usuario no encontrado.' });
+      return;
+    }
+    db.credentials = db.credentials.filter(
+      (c) => c.userId !== member.id && c.username.toLowerCase() !== member.username.toLowerCase()
+    );
+    db.credentials.push({
+      userId: member.id,
+      username: member.username.toLowerCase(),
+      passwordHash: hashPassword(newPassword),
+    });
+    saveDb(db);
+    appendAuditLog(
+      'SEGURIDAD',
+      'Clave Actualizada',
+      `Contraseña actualizada para @${member.username} (${member.role})`,
+      req.user.fullName,
+      req.user.role
+    );
+    res.json({ ok: true });
+  });
+
   // Cash Register Shift
-  app.post('/api/cash-shift/open', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.post('/api/cash-shift/open', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req: AuthenticatedRequest, res) => {
     const db = getDb();
     const { branchId, initialCash } = req.body as { branchId: string; initialCash: number };
     if (db.shifts.some((s) => s.status === 'ABIERTO' && s.branchId === branchId)) {
@@ -1167,7 +1481,7 @@ export function createExpressApp(): Express {
     res.json(shift);
   });
 
-  app.post('/api/cash-shift/movement', requireAuth, (req: AuthenticatedRequest, res) => {
+  app.post('/api/cash-shift/movement', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req: AuthenticatedRequest, res) => {
     const db = getDb();
     const { shiftId, type, concept, amount } = req.body as {
       shiftId: string;
@@ -1198,7 +1512,7 @@ export function createExpressApp(): Express {
     res.json(shift);
   });
 
-  app.post('/api/cash-shift/close', requireAuth, (req, res) => {
+  app.post('/api/cash-shift/close', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req, res) => {
     const db = getDb();
     const { shiftId, countedCash, closeNotes } = req.body as {
       shiftId: string;
@@ -1244,7 +1558,7 @@ export function createExpressApp(): Express {
     res.json(getBnbPublicConfig());
   });
 
-  app.post('/api/bnb/test-token', requireAuth, async (_req, res) => {
+  app.post('/api/bnb/test-token', requireAuth, requireRoles(...OPERATIONAL_ROLES), async (_req, res) => {
     const db = getDb();
     if (db.bnbConfig.mode === 'SIMULADOR') {
       db.bnbConfig.lastTokenCheckAt = new Date().toISOString();
@@ -1284,7 +1598,7 @@ export function createExpressApp(): Express {
     res.status(result.success ? 200 : 400).json(result);
   });
 
-  app.post('/api/bnb/generate-qr', requireAuth, async (req, res) => {
+  app.post('/api/bnb/generate-qr', requireAuth, requireRoles(...OPERATIONAL_ROLES), async (req, res) => {
     const { amount, gloss, additionalData, currency, singleUse, expirationDate } = req.body as {
       amount: number;
       gloss: string;
@@ -1299,7 +1613,7 @@ export function createExpressApp(): Express {
     }
     const result = await generateBnbQr({
       amount: Number(amount),
-      gloss: String(gloss || 'Venta ACEROCAL'),
+      gloss: String(gloss || 'Venta ACERLIM'),
       additionalData,
       currency,
       singleUse,
@@ -1312,19 +1626,19 @@ export function createExpressApp(): Express {
     res.json(result.transaction);
   });
 
-  app.get('/api/bnb/qr-status/:qrId', requireAuth, async (req, res) => {
+  app.get('/api/bnb/qr-status/:qrId', requireAuth, requireRoles(...OPERATIONAL_ROLES), async (req, res) => {
     const qrId = Number(req.params.qrId);
     const status = await checkBnbQrStatus(qrId);
     res.json(status);
   });
 
-  app.post('/api/bnb/cancel-qr/:qrId', requireAuth, async (req, res) => {
+  app.post('/api/bnb/cancel-qr/:qrId', requireAuth, requireRoles(...OPERATIONAL_ROLES), async (req, res) => {
     const qrId = Number(req.params.qrId);
     const result = await cancelBnbQr(qrId);
     res.status(result.success ? 200 : 400).json(result);
   });
 
-  app.post('/api/bnb/simulate-payment/:qrId', requireAuth, (req, res) => {
+  app.post('/api/bnb/simulate-payment/:qrId', requireAuth, requireRoles(...OPERATIONAL_ROLES), (req, res) => {
     const qrId = Number(req.params.qrId);
     const { originName, sourceBankId } = req.body as { originName?: string; sourceBankId?: number };
     const result = simulateBnbPayment(qrId, originName, sourceBankId);

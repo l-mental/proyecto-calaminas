@@ -31,7 +31,7 @@ export const ColorPaletteModal: React.FC<ColorPaletteModalProps> = ({ open, onCl
       <div className="w-full max-w-4xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
         <div className="px-6 py-4 bg-[#0b1324] text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <Palette className="w-5 h-5 text-orange-400" />
+            <Palette className="w-5 h-5 text-amber-400" />
             <div>
               <h3 className="font-display italic font-extrabold text-base uppercase">
                 SIMULADOR DE TECHOS, COLORES RAL &amp; CALIBRES
@@ -62,7 +62,7 @@ export const ColorPaletteModal: React.FC<ColorPaletteModalProps> = ({ open, onCl
                     onClick={() => setViewMode('ROOF')}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase cursor-pointer transition-colors ${
                       viewMode === 'ROOF'
-                        ? 'bg-[#c2410c] text-white'
+                        ? 'bg-[#1d4ed8] text-white'
                         : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
@@ -74,7 +74,7 @@ export const ColorPaletteModal: React.FC<ColorPaletteModalProps> = ({ open, onCl
                     onClick={() => setViewMode('SHEET')}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold uppercase cursor-pointer transition-colors ${
                       viewMode === 'SHEET'
-                        ? 'bg-[#c2410c] text-white'
+                        ? 'bg-[#1d4ed8] text-white'
                         : 'text-slate-600 dark:text-slate-300'
                     }`}
                   >
@@ -89,7 +89,7 @@ export const ColorPaletteModal: React.FC<ColorPaletteModalProps> = ({ open, onCl
                       type="checkbox"
                       checked={includeSkylight}
                       onChange={(e) => setIncludeSkylight(e.target.checked)}
-                      className="rounded border-slate-300 text-[#c2410c] focus:ring-[#c2410c]"
+                      className="rounded border-slate-300 text-[#1d4ed8] focus:ring-[#1d4ed8]"
                     />
                     <Sun className="w-3.5 h-3.5 text-sky-500" />
                     <span>Incluir Tragaluz Traslúcido</span>
@@ -138,7 +138,7 @@ export const ColorPaletteModal: React.FC<ColorPaletteModalProps> = ({ open, onCl
                       onClick={() => setSelectedProfile(p)}
                       className={`px-2.5 py-1.5 rounded-lg text-[10px] font-bold uppercase cursor-pointer transition-colors ${
                         selectedProfile === p
-                          ? 'bg-[#c2410c] text-white'
+                          ? 'bg-[#1d4ed8] text-white'
                           : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
                       }`}
                     >
@@ -160,7 +160,7 @@ export const ColorPaletteModal: React.FC<ColorPaletteModalProps> = ({ open, onCl
                   <div className="text-[11px] text-slate-500 font-mono-tabular">
                     {activeColor.code} · {activeColor.finish}
                   </div>
-                  <div className="text-[11px] font-mono-tabular font-bold text-[#c2410c] dark:text-orange-400">
+                  <div className="text-[11px] font-mono-tabular font-bold text-[#1d4ed8] dark:text-blue-400">
                     {activeColor.surchargePerMeter > 0
                       ? `Recargo +Bs ${activeColor.surchargePerMeter.toFixed(2)}/ml`
                       : 'Precio Base Zincalum'}
@@ -207,7 +207,7 @@ export const ColorPaletteModal: React.FC<ColorPaletteModalProps> = ({ open, onCl
                   }}
                   className={`p-3 rounded-xl border text-left flex items-center gap-3 cursor-pointer transition-all ${
                     selectedColor === c.code
-                      ? 'border-[#c2410c] bg-orange-50 dark:bg-orange-950/40 ring-1 ring-[#c2410c]'
+                      ? 'border-[#1d4ed8] bg-blue-50 dark:bg-blue-950/40 ring-1 ring-[#1d4ed8]'
                       : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
                   }`}
                 >
@@ -240,7 +240,7 @@ export const ColorPaletteModal: React.FC<ColorPaletteModalProps> = ({ open, onCl
                   className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700"
                 >
                   <div className="font-bold text-slate-900 dark:text-white">Calibre {g.gauge}</div>
-                  <div className="font-mono-tabular text-[11px] text-[#c2410c] font-bold">
+                  <div className="font-mono-tabular text-[11px] text-[#1d4ed8] font-bold">
                     {g.thicknessMm} mm
                   </div>
                   <div className="text-[10px] text-slate-400 mt-0.5">

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Ban, Printer, QrCode, Search, Truck } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import {
+  type BillingType,
   type DispatchStatus,
   formatBs,
   type PaymentMethod,
@@ -35,12 +36,15 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [methodFilter, setMethodFilter] = useState<PaymentMethod | 'ALL'>('ALL');
+  const [billingFilter, setBillingFilter] = useState<BillingType | 'ALL'>('ALL');
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [updatingDispatchId, setUpdatingDispatchId] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return sales.filter((s) => {
+      const bType: BillingType = s.billingType || 'NO_FACTURADA';
+      if (billingFilter !== 'ALL' && bType !== billingFilter) return false;
       if (methodFilter !== 'ALL' && s.paymentMethod !== methodFilter) return false;
       if (!q) return true;
       return (
@@ -50,7 +54,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
         (s.qrTransaction?.voucherId || '').toLowerCase().includes(q)
       );
     });
-  }, [sales, search, methodFilter]);
+  }, [sales, search, methodFilter, billingFilter]);
 
   const handleCancelSale = async (sale: SaleRecord) => {
     setCancellingId(sale.id);
@@ -79,7 +83,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <p className="text-[11px] font-bold tracking-wider uppercase text-[#c2410c]">
+          <p className="text-[11px] font-bold tracking-wider uppercase text-[#1d4ed8] dark:text-blue-400">
             FACTURACIÓN &amp; DESPACHOS A OBRA
           </p>
           <h2 className="font-display italic font-extrabold text-2xl text-slate-900 dark:text-white uppercase">
@@ -99,6 +103,15 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
             />
           </div>
           <select
+            value={billingFilter}
+            onChange={(e) => setBillingFilter(e.target.value as BillingType | 'ALL')}
+            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold uppercase"
+          >
+            <option value="ALL">Todas (Fact. / No Fact.)</option>
+            <option value="FACTURADA">Solo Facturadas (+16%)</option>
+            <option value="NO_FACTURADA">Solo No Facturadas</option>
+          </select>
+          <select
             value={methodFilter}
             onChange={(e) => setMethodFilter(e.target.value as PaymentMethod | 'ALL')}
             className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold uppercase"
@@ -116,7 +129,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
         <table className="w-full text-xs text-left border-collapse">
           <thead>
             <tr className="border-b border-slate-200 dark:border-slate-800 text-[10px] uppercase tracking-wider text-slate-400 bg-slate-50/70 dark:bg-slate-800/40">
-              <th className="py-3.5 px-4">Comprobante</th>
+              <th className="py-3.5 px-4">Comprobante / Tipo</th>
               <th className="py-3.5 px-3">Cliente / NIT</th>
               <th className="py-3.5 px-3">Detalle Calaminas</th>
               <th className="py-3.5 px-3">Despacho</th>
@@ -129,6 +142,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {filtered.map((s) => {
               const currentDispatch: DispatchStatus = s.dispatchStatus || 'EN_PLANTA';
+              const isInvoiced = (s.billingType || 'NO_FACTURADA') === 'FACTURADA';
               return (
                 <tr
                   key={s.id}
@@ -140,7 +154,18 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                     <div className="font-mono-tabular font-bold text-slate-900 dark:text-white">
                       {s.invoiceNumber}
                     </div>
-                    <div className="text-[10px] text-slate-400 font-mono-tabular">
+                    <div className="mt-0.5">
+                      <span
+                        className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                          isInvoiced
+                            ? 'bg-blue-100 text-[#1d4ed8] dark:bg-blue-950 dark:text-blue-300'
+                            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                        }`}
+                      >
+                        {isInvoiced ? 'FACTURADA +16%' : 'NO FACTURADA'}
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-slate-400 font-mono-tabular mt-0.5">
                       {new Date(s.createdAt).toLocaleString('es-BO')}
                     </div>
                   </td>
@@ -178,7 +203,7 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                   <td className="py-3.5 px-3">
                     <div className="space-y-1">
                       <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
-                        <Truck className="w-3 h-3 text-[#c2410c]" />
+                        <Truck className="w-3 h-3 text-[#1d4ed8]" />
                         <span>
                           {s.deliveryType === 'ENVIO_OBRA' ? 'Envío a Obra' : 'Retiro Planta'}
                         </span>
@@ -231,6 +256,11 @@ export const SalesHistoryView: React.FC<SalesHistoryViewProps> = ({
                     <div className="font-mono-tabular font-extrabold text-slate-900 dark:text-white">
                       {formatBs(s.total)}
                     </div>
+                    {isInvoiced && typeof s.invoiceTaxAmount === 'number' && (
+                      <div className="text-[10px] font-mono-tabular text-amber-600 dark:text-amber-400">
+                        Incl. 16%: {formatBs(s.invoiceTaxAmount)}
+                      </div>
+                    )}
                     {s.status === 'ANULADA' && (
                       <span className="text-[10px] font-bold text-red-600 uppercase">ANULADA</span>
                     )}

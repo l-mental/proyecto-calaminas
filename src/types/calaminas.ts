@@ -109,6 +109,8 @@ export interface Client {
 
 export type PaymentMethod = 'EFECTIVO' | 'QR_BNB' | 'MIXTO' | 'CREDITO';
 export type DispatchStatus = 'EN_PLANTA' | 'CARGANDO_CAMION' | 'EN_RUTA' | 'ENTREGADO';
+export type BillingType = 'FACTURADA' | 'NO_FACTURADA';
+export const INVOICE_TAX_RATE = 0.16;
 
 export interface BnbQrTransaction {
   qrId: number;
@@ -149,6 +151,10 @@ export interface SaleRecord {
   subtotal: number;
   discount: number;
   freightCost: number;
+  baseTotal: number;
+  billingType: BillingType;
+  invoiceTaxRate: number;
+  invoiceTaxAmount: number;
   total: number;
   paymentMethod: PaymentMethod;
   cashPaid: number;
@@ -162,6 +168,17 @@ export interface SaleRecord {
   proformaId?: string;
   deliveryAddress?: string;
   notes?: string;
+}
+
+export interface SalesSummaryBreakdown {
+  invoicedCount: number;
+  invoicedBaseTotal: number;
+  invoicedTax16Total: number;
+  invoicedTotal: number;
+  nonInvoicedCount?: number;
+  nonInvoicedTotal?: number;
+  generalCount?: number;
+  generalTotal?: number;
 }
 
 export interface ProformaRecord {
@@ -283,7 +300,7 @@ export interface StaffUser {
   id: string;
   username: string;
   fullName: string;
-  role: 'ADMIN' | 'VENDEDOR' | 'OPERADOR_CORTE' | 'ALMACENERO';
+  role: 'ADMIN' | 'CONTADOR' | 'VENDEDOR' | 'OPERADOR_CORTE' | 'ALMACENERO';
   branchId: string;
   active: boolean;
   createdAt: string;

@@ -368,7 +368,7 @@ export const BnbQrModal: React.FC<BnbQrModalProps> = ({
                     <button
                       type="button"
                       onClick={() => onPaymentConfirmed(tx)}
-                      className="px-5 py-2.5 rounded-xl bg-[#c2410c] hover:bg-[#9a3412] text-white font-display font-bold text-xs tracking-wider uppercase cursor-pointer"
+                      className="px-5 py-2.5 rounded-xl bg-[#1d4ed8] hover:bg-[#1e40af] text-white font-display font-bold text-xs tracking-wider uppercase cursor-pointer"
                     >
                       Emitir Venta &amp; Orden de Corte
                     </button>

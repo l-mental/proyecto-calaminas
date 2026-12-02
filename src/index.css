@@ -28,19 +28,19 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Industrial checkered top strip matching reference screenshots */
+/* Industrial checkered top strip matching ACERLIM logo palette (Cobalt Blue, Gold, Metallic Steel) */
 .industrial-top-strip {
   height: 4px;
   background-image: repeating-linear-gradient(
     90deg,
-    #0b1324 0px,
-    #0b1324 18px,
-    #d94e14 18px,
-    #d94e14 34px,
-    #f59e0b 34px,
-    #f59e0b 46px,
-    #1e293b 46px,
-    #1e293b 62px
+    #0f172a 0px,
+    #0f172a 18px,
+    #1d4ed8 18px,
+    #1d4ed8 36px,
+    #eab308 36px,
+    #eab308 48px,
+    #64748b 48px,
+    #64748b 64px
   );
 }
 

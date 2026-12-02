@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '../lib/api';
 import {
+  type BillingType,
   BnbQrTransaction,
   CALAMINA_COLORS,
   CartItem,
@@ -37,6 +38,7 @@ import {
   GAUGE_SPECS,
   getColorByCode,
   getGaugeSpec,
+  INVOICE_TAX_RATE,
   PaymentMethod,
   Product,
   PROFILE_LABELS,
@@ -83,6 +85,9 @@ export const PosView: React.FC<PosViewProps> = ({
   // Cart & Checkout State
   const [cart, setCart] = useState<CartItem[]>([]);
   const [selectedClientId, setSelectedClientId] = useState<string>('CLI-00');
+  const [billingType, setBillingType] = useState<BillingType>('NO_FACTURADA');
+  const [invoiceClientNit, setInvoiceClientNit] = useState('');
+  const [invoiceClientName, setInvoiceClientName] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('EFECTIVO');
   const [discount, setDiscount] = useState<number>(0);
   const [freightCost, setFreightCost] = useState<number>(0);
@@ -154,9 +159,12 @@ export const PosView: React.FC<PosViewProps> = ({
       cart.reduce((a, i) => a + (i.cuttable ? i.totalLinearMeters : 0), 0).toFixed(2)
     );
     const subtotal = Number(cart.reduce((a, i) => a + i.subtotal, 0).toFixed(2));
-    const total = Number(Math.max(0, subtotal - discount + freightCost).toFixed(2));
-    return { totalUnits, totalMeters, subtotal, total };
-  }, [cart, discount, freightCost]);
+    const baseTotal = Number(Math.max(0, subtotal - discount + freightCost).toFixed(2));
+    const invoiceTaxAmount =
+      billingType === 'FACTURADA' ? Number((baseTotal * INVOICE_TAX_RATE).toFixed(2)) : 0;
+    const total = Number((baseTotal + invoiceTaxAmount).toFixed(2));
+    return { totalUnits, totalMeters, subtotal, baseTotal, invoiceTaxAmount, total };
+  }, [cart, discount, freightCost, billingType]);
 
   const openConfigurator = (product: Product) => {
     const preferredColor =
@@ -311,6 +319,15 @@ export const PosView: React.FC<PosViewProps> = ({
           items: cart,
           discount,
           freightCost,
+          billingType,
+          clientNitOverride:
+            billingType === 'FACTURADA' && invoiceClientNit.trim()
+              ? invoiceClientNit.trim()
+              : undefined,
+          clientNameOverride:
+            billingType === 'FACTURADA' && invoiceClientName.trim()
+              ? invoiceClientName.trim()
+              : undefined,
           paymentMethod,
           cashPaid,
           qrPaid,
@@ -328,6 +345,8 @@ export const PosView: React.FC<PosViewProps> = ({
       setDiscount(0);
       setFreightCost(0);
       setMixedCash(0);
+      setInvoiceClientNit('');
+      setInvoiceClientName('');
       setDeliveryType('RETIRO_PLANTA');
       setDeliveryAddress('');
       setActiveProformaId(undefined);
@@ -336,7 +355,9 @@ export const PosView: React.FC<PosViewProps> = ({
       await onSaleCompleted(res.sale, res.cutOrder);
       setFeedback({
         type: 'ok',
-        text: `Venta ${res.sale.invoiceNumber} registrada${
+        text: `Venta ${res.sale.invoiceNumber} (${
+          res.sale.billingType === 'FACTURADA' ? 'Facturada +16%' : 'No Facturada'
+        }) registrada${
           res.cutOrder ? ` · Orden de corte ${res.cutOrder.orderNumber} enviada a roladora` : ''
         }.`,
       });
@@ -663,7 +684,7 @@ export const PosView: React.FC<PosViewProps> = ({
           <button
             type="button"
             onClick={() => setRoofCalcOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-orange-50 dark:bg-orange-950/50 border border-orange-200 dark:border-orange-800 text-xs font-bold text-[#c2410c] dark:text-orange-400 hover:bg-orange-100 cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-xs font-bold text-[#1d4ed8] dark:text-blue-400 hover:bg-blue-100 cursor-pointer whitespace-nowrap"
           >
             <Ruler className="w-3.5 h-3.5" />
             <span>CALCULADORA TECHO</span>
@@ -674,7 +695,7 @@ export const PosView: React.FC<PosViewProps> = ({
             onClick={() => setProformasOpen(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer whitespace-nowrap"
           >
-            <FileText className="w-3.5 h-3.5 text-[#c2410c]" />
+            <FileText className="w-3.5 h-3.5 text-[#1d4ed8]" />
             <span>PROFORMAS ({proformas.filter((p) => p.status === 'VIGENTE').length})</span>
           </button>
 
@@ -718,7 +739,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Buscar por código, perfil, calibre o color..."
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/30"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/30"
                 />
               </div>
 
@@ -745,8 +766,8 @@ export const PosView: React.FC<PosViewProps> = ({
                 onClick={() => setProfileFilter('ALL')}
                 className={`px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wider uppercase cursor-pointer transition-colors ${
                   profileFilter === 'ALL'
-                    ? 'bg-[#c2410c] text-white'
-                    : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-orange-400'
+                    ? 'bg-[#1d4ed8] text-white'
+                    : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-blue-400'
                 }`}
               >
                 TODOS
@@ -758,8 +779,8 @@ export const PosView: React.FC<PosViewProps> = ({
                   onClick={() => setProfileFilter(key)}
                   className={`px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wider uppercase cursor-pointer transition-colors ${
                     profileFilter === key
-                      ? 'bg-[#c2410c] text-white'
-                      : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-orange-400'
+                      ? 'bg-[#1d4ed8] text-white'
+                      : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-blue-400'
                   }`}
                 >
                   {PROFILE_LABELS[key]}
@@ -793,7 +814,7 @@ export const PosView: React.FC<PosViewProps> = ({
                     title={`${col.name} (${col.code})`}
                     className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] font-semibold border cursor-pointer transition-all ${
                       active
-                        ? 'border-[#c2410c] bg-orange-50 dark:bg-orange-950/50 text-[#c2410c] dark:text-orange-300'
+                        ? 'border-[#1d4ed8] bg-blue-50 dark:bg-blue-950/50 text-[#1d4ed8] dark:text-blue-300'
                         : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-slate-400'
                     }`}
                   >
@@ -827,7 +848,7 @@ export const PosView: React.FC<PosViewProps> = ({
               return (
                 <div
                   key={product.id}
-                  className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-between hover:border-orange-300 dark:hover:border-orange-700 transition-colors shadow-2xs"
+                  className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-between hover:border-blue-300 dark:hover:border-blue-700 transition-colors shadow-2xs"
                 >
                   <div>
                     {/* Top Code + Profile Tag */}
@@ -875,7 +896,7 @@ export const PosView: React.FC<PosViewProps> = ({
                             }
                             className={`w-4 h-4 rounded-full border cursor-pointer transition-transform ${
                               selected
-                                ? 'ring-2 ring-[#c2410c] ring-offset-1 scale-110 border-white'
+                                ? 'ring-2 ring-[#1d4ed8] ring-offset-1 scale-110 border-white'
                                 : 'border-slate-300 dark:border-slate-600'
                             }`}
                             style={{ backgroundColor: c.hex }}
@@ -912,7 +933,7 @@ export const PosView: React.FC<PosViewProps> = ({
                       type="button"
                       disabled={branchStock <= 0}
                       onClick={() => openConfigurator(product)}
-                      className="px-3 py-2 rounded-xl bg-orange-50 dark:bg-orange-950/60 hover:bg-[#c2410c] text-[#c2410c] dark:text-orange-400 hover:text-white border border-orange-200 dark:border-orange-800 disabled:opacity-40 disabled:cursor-not-allowed font-display font-bold text-[11px] tracking-wider uppercase transition-colors cursor-pointer whitespace-nowrap"
+                      className="px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/60 hover:bg-[#1d4ed8] text-[#1d4ed8] dark:text-blue-400 hover:text-white border border-blue-200 dark:border-blue-800 disabled:opacity-40 disabled:cursor-not-allowed font-display font-bold text-[11px] tracking-wider uppercase transition-colors cursor-pointer whitespace-nowrap"
                     >
                       {product.cuttable ? '+ CORTE / COLOR' : '+ AGREGAR'}
                     </button>
@@ -927,7 +948,7 @@ export const PosView: React.FC<PosViewProps> = ({
         <div className="xl:col-span-5 2xl:col-span-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden sticky top-20">
           {/* Header */}
           <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#c2410c] text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#1d4ed8] text-white flex items-center justify-center shrink-0">
               <ShoppingCart className="w-5 h-5" />
             </div>
             <div>
@@ -950,7 +971,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setQuickClientOpen(true)}
-                  className="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-[#c2410c] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[10px] font-bold uppercase text-[#1d4ed8] hover:underline cursor-pointer"
                 >
                   <UserPlus className="w-3 h-3" />
                   <span>Nuevo</span>
@@ -969,10 +990,71 @@ export const PosView: React.FC<PosViewProps> = ({
               </select>
             </div>
 
+            {/* Clasificación de Venta: Facturada (+16%) vs No Facturada */}
+            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  CLASIFICACIÓN DE VENTA
+                </span>
+                <span
+                  className={`text-[10px] font-bold uppercase ${
+                    billingType === 'FACTURADA'
+                      ? 'text-[#1d4ed8] dark:text-blue-400'
+                      : 'text-slate-500'
+                  }`}
+                >
+                  {billingType === 'FACTURADA' ? 'APLICA +16% AUTOMÁTICO' : 'PRECIO BASE ORIGINAL'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBillingType('NO_FACTURADA')}
+                  className={`py-2 px-2.5 rounded-xl border text-[10px] font-bold uppercase cursor-pointer transition-colors ${
+                    billingType === 'NO_FACTURADA'
+                      ? 'bg-[#0b1324] text-white border-[#0b1324]'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  No Facturada (Base)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBillingType('FACTURADA')}
+                  className={`py-2 px-2.5 rounded-xl border text-[10px] font-bold uppercase cursor-pointer transition-colors ${
+                    billingType === 'FACTURADA'
+                      ? 'bg-[#1d4ed8] text-white border-[#1d4ed8] shadow-xs'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  Facturada (+16%)
+                </button>
+              </div>
+
+              {billingType === 'FACTURADA' && selectedClientId === 'CLI-00' && (
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <input
+                    type="text"
+                    value={invoiceClientNit}
+                    onChange={(e) => setInvoiceClientNit(e.target.value)}
+                    placeholder="NIT / CI para Factura"
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-mono-tabular"
+                  />
+                  <input
+                    type="text"
+                    value={invoiceClientName}
+                    onChange={(e) => setInvoiceClientName(e.target.value)}
+                    placeholder="Razón Social (Opcional)"
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+              )}
+            </div>
+
             {/* Cart Items List or Empty State */}
             {cart.length === 0 ? (
               <div className="rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 py-10 px-4 flex flex-col items-center justify-center text-center">
-                <Wrench className="w-7 h-7 text-orange-200 dark:text-orange-900 mb-2" />
+                <Wrench className="w-7 h-7 text-blue-200 dark:text-blue-900 mb-2" />
                 <span className="font-display font-bold text-xs tracking-wider uppercase text-slate-400">
                   PEDIDO VACÍO
                 </span>
@@ -1072,7 +1154,7 @@ export const PosView: React.FC<PosViewProps> = ({
                     onClick={() => setDeliveryType('ENVIO_OBRA')}
                     className={`py-2 px-2.5 rounded-xl border text-[10px] font-bold uppercase flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
                       deliveryType === 'ENVIO_OBRA'
-                        ? 'bg-[#c2410c] text-white border-[#c2410c]'
+                        ? 'bg-[#1d4ed8] text-white border-[#1d4ed8]'
                         : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
                     }`}
                   >
@@ -1083,7 +1165,7 @@ export const PosView: React.FC<PosViewProps> = ({
 
                 {deliveryType === 'ENVIO_OBRA' && (
                   <div className="relative">
-                    <MapPin className="w-3.5 h-3.5 text-[#c2410c] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <MapPin className="w-3.5 h-3.5 text-[#1d4ed8] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       value={deliveryAddress}
@@ -1104,7 +1186,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         type="button"
                         onClick={() => setDiscount(Number((cartStats.subtotal * 0.05).toFixed(2)))}
                         title="Aplicar descuento mayorista 5%"
-                        className="inline-flex items-center gap-0.5 text-[9px] font-bold text-[#c2410c] hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-0.5 text-[9px] font-bold text-[#1d4ed8] hover:underline cursor-pointer"
                       >
                         <Percent className="w-2.5 h-2.5" />
                         <span>5%</span>
@@ -1151,7 +1233,7 @@ export const PosView: React.FC<PosViewProps> = ({
               </div>
             )}
 
-            {/* Totals matching Screenshot 3 */}
+            {/* Totals */}
             <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
               <div className="flex items-center justify-between text-xs text-slate-500">
                 <span className="font-bold uppercase tracking-wider">
@@ -1162,11 +1244,30 @@ export const PosView: React.FC<PosViewProps> = ({
                 </span>
               </div>
 
+              {billingType === 'FACTURADA' && (
+                <>
+                  <div className="flex items-center justify-between text-xs text-slate-500">
+                    <span className="font-bold uppercase tracking-wider">BASE IMPONIBLE</span>
+                    <span className="font-mono-tabular font-bold text-slate-800 dark:text-slate-200">
+                      {formatBs(cartStats.baseTotal)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-[#1d4ed8] dark:text-blue-400">
+                    <span className="font-bold uppercase tracking-wider">
+                      RECARGO FACTURACIÓN (+16%)
+                    </span>
+                    <span className="font-mono-tabular font-extrabold">
+                      +{formatBs(cartStats.invoiceTaxAmount)}
+                    </span>
+                  </div>
+                </>
+              )}
+
               <div className="flex items-center justify-between">
                 <span className="font-display font-extrabold text-xs tracking-wider uppercase text-slate-900 dark:text-white">
-                  TOTAL A COBRAR
+                  TOTAL A COBRAR {billingType === 'FACTURADA' ? '(FACTURADO)' : '(BASE)'}
                 </span>
-                <span className="font-display font-extrabold text-2xl text-[#c2410c] dark:text-orange-400 tabular-nums">
+                <span className="font-display font-extrabold text-2xl text-[#1d4ed8] dark:text-blue-400 tabular-nums">
                   {formatBs(cartStats.total)}
                 </span>
               </div>
@@ -1189,8 +1290,8 @@ export const PosView: React.FC<PosViewProps> = ({
                     onClick={() => setPaymentMethod(m.key)}
                     className={`py-2.5 px-1.5 rounded-xl border flex flex-col items-center justify-center gap-1 text-[10px] font-bold tracking-wider uppercase cursor-pointer transition-colors ${
                       active
-                        ? 'bg-[#c2410c] border-[#c2410c] text-white shadow-xs'
-                        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-orange-300'
+                        ? 'bg-[#1d4ed8] border-[#1d4ed8] text-white shadow-xs'
+                        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-blue-300'
                     }`}
                   >
                     <Icon className="w-4 h-4" />
@@ -1239,7 +1340,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 type="button"
                 disabled={cart.length === 0 || submitting}
                 onClick={handleCheckoutClick}
-                className="w-full py-3.5 px-4 rounded-xl bg-[#c2410c] hover:bg-[#9a3412] disabled:opacity-45 disabled:cursor-not-allowed text-white font-display font-bold text-xs tracking-wider uppercase flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
+                className="w-full py-3.5 px-4 rounded-xl bg-[#1d4ed8] hover:bg-[#1e40af] disabled:opacity-45 disabled:cursor-not-allowed text-white font-display font-bold text-xs tracking-wider uppercase flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm"
               >
                 {paymentMethod === 'QR_BNB' ? (
                   <>
@@ -1274,7 +1375,7 @@ export const PosView: React.FC<PosViewProps> = ({
           <div className="w-full max-w-2xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
             <div className="px-6 py-4 bg-[#0b1324] text-white flex items-center justify-between">
               <div>
-                <div className="text-[10px] font-bold tracking-widest uppercase text-orange-400">
+                <div className="text-[10px] font-bold tracking-widest uppercase text-blue-400">
                   CONFIGURADOR DE CORTE EN ROLADORA · {configProduct.sku}
                 </div>
                 <h3 className="font-display italic font-extrabold text-lg uppercase">
@@ -1300,7 +1401,7 @@ export const PosView: React.FC<PosViewProps> = ({
                       onClick={() => setCfgPreviewMode('SHEET')}
                       className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase cursor-pointer ${
                         cfgPreviewMode === 'SHEET'
-                          ? 'bg-[#c2410c] text-white'
+                          ? 'bg-[#1d4ed8] text-white'
                           : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
@@ -1311,14 +1412,14 @@ export const PosView: React.FC<PosViewProps> = ({
                       onClick={() => setCfgPreviewMode('ROOF')}
                       className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase cursor-pointer ${
                         cfgPreviewMode === 'ROOF'
-                          ? 'bg-[#c2410c] text-white'
+                          ? 'bg-[#1d4ed8] text-white'
                           : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       Simulador de Techo
                     </button>
                   </div>
-                  <div className="font-mono-tabular font-bold text-[#c2410c] dark:text-orange-400 text-xs">
+                  <div className="font-mono-tabular font-bold text-[#1d4ed8] dark:text-blue-400 text-xs">
                     {formatBs(cfgPricing.pricePerMeter)} / ml · {formatBs(cfgPricing.unitPrice)} / plancha
                   </div>
                 </div>
@@ -1377,7 +1478,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         onClick={() => setCfgColor(cCode)}
                         className={`p-2.5 rounded-xl border text-left flex items-center gap-2.5 cursor-pointer transition-all ${
                           active
-                            ? 'border-[#c2410c] bg-orange-50 dark:bg-orange-950/40 ring-1 ring-[#c2410c]'
+                            ? 'border-[#1d4ed8] bg-blue-50 dark:bg-blue-950/40 ring-1 ring-[#1d4ed8]'
                             : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'
                         }`}
                       >
@@ -1415,7 +1516,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         onClick={() => setCfgGauge(g)}
                         className={`px-3.5 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
                           active
-                            ? 'bg-[#0b1324] dark:bg-orange-600 text-white border-[#0b1324] dark:border-orange-600'
+                            ? 'bg-[#0b1324] dark:bg-[#1d4ed8] text-white border-[#0b1324] dark:border-[#1d4ed8]'
                             : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-slate-400'
                         }`}
                       >
@@ -1442,7 +1543,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         onClick={() => setCfgLength(l)}
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-mono-tabular font-bold border cursor-pointer ${
                           Math.abs(cfgLength - l) < 0.01
-                            ? 'bg-[#c2410c] text-white border-[#c2410c]'
+                            ? 'bg-[#1d4ed8] text-white border-[#1d4ed8]'
                             : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
                         }`}
                       >
@@ -1504,8 +1605,8 @@ export const PosView: React.FC<PosViewProps> = ({
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] text-orange-400 uppercase">Subtotal Ítem</div>
-                  <div className="font-mono-tabular font-extrabold text-base text-orange-400">
+                  <div className="text-[10px] text-blue-400 uppercase">Subtotal Ítem</div>
+                  <div className="font-mono-tabular font-extrabold text-base text-blue-400">
                     {formatBs(cfgPricing.subtotal)}
                   </div>
                 </div>
@@ -1522,7 +1623,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 <button
                   type="button"
                   onClick={handleConfirmConfigure}
-                  className="px-6 py-2.5 rounded-xl bg-[#c2410c] hover:bg-[#9a3412] text-white font-display font-bold text-xs tracking-wider uppercase flex items-center gap-2 cursor-pointer"
+                  className="px-6 py-2.5 rounded-xl bg-[#1d4ed8] hover:bg-[#1e40af] text-white font-display font-bold text-xs tracking-wider uppercase flex items-center gap-2 cursor-pointer"
                 >
                   <Scissors className="w-4 h-4" />
                   <span>Agregar Corte al Mostrador</span>
@@ -1537,14 +1638,14 @@ export const PosView: React.FC<PosViewProps> = ({
       {roofCalcOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs">
           <div className="w-full max-w-xl rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 bg-[#c2410c] text-white flex items-center justify-between">
+            <div className="px-6 py-4 bg-[#1d4ed8] text-white flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <Ruler className="w-5 h-5" />
                 <div>
                   <h3 className="font-display font-bold text-base uppercase">
                     CALCULADORA DE TECHO Y CUBIERTA
                   </h3>
-                  <p className="text-[11px] text-orange-100">
+                  <p className="text-[11px] text-blue-100">
                     Calcula planchas exactas, cumbreras y tornillos según medidas de obra
                   </p>
                 </div>
@@ -1648,7 +1749,7 @@ export const PosView: React.FC<PosViewProps> = ({
                       onClick={() => setRoofColor(c.code)}
                       className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
                         roofColor === c.code
-                          ? 'border-[#c2410c] bg-orange-50 dark:bg-orange-950/40 text-[#c2410c]'
+                          ? 'border-[#1d4ed8] bg-blue-50 dark:bg-blue-950/40 text-[#1d4ed8]'
                           : 'border-slate-200 dark:border-slate-700'
                       }`}
                     >
@@ -1667,7 +1768,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   type="checkbox"
                   checked={roofIncludeSkylight}
                   onChange={(e) => setRoofIncludeSkylight(e.target.checked)}
-                  className="rounded border-slate-300 text-[#c2410c] focus:ring-[#c2410c]"
+                  className="rounded border-slate-300 text-[#1d4ed8] focus:ring-[#1d4ed8]"
                 />
                 <Sun className="w-4 h-4 text-sky-600 shrink-0" />
                 <span className="font-semibold text-slate-700 dark:text-slate-200">
@@ -1705,7 +1806,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 </div>
                 <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-sm font-extrabold">
                   <span>Inversión Estimada:</span>
-                  <span className="font-mono-tabular text-[#c2410c]">
+                  <span className="font-mono-tabular text-[#1d4ed8]">
                     {formatBs(roofCalcResult.estimatedTotal)}
                   </span>
                 </div>
@@ -1714,7 +1815,7 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={handleApplyRoofCalculation}
-                className="w-full py-3 rounded-xl bg-[#c2410c] hover:bg-[#9a3412] text-white font-display font-bold text-xs tracking-wider uppercase cursor-pointer"
+                className="w-full py-3 rounded-xl bg-[#1d4ed8] hover:bg-[#1e40af] text-white font-display font-bold text-xs tracking-wider uppercase cursor-pointer"
               >
                 Cargar Todo al Mostrador
               </button>
@@ -1752,7 +1853,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono-tabular font-bold text-[#c2410c]">
+                        <span className="font-mono-tabular font-bold text-[#1d4ed8]">
                           {p.proformaNumber}
                         </span>
                         <span className="font-bold text-slate-800 dark:text-white">
@@ -1779,7 +1880,7 @@ export const PosView: React.FC<PosViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleLoadProforma(p)}
-                          className="px-3 py-1.5 rounded-lg bg-[#c2410c] text-white font-bold cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg bg-[#1d4ed8] text-white font-bold cursor-pointer"
                         >
                           Cargar a Venta
                         </button>
@@ -1860,7 +1961,7 @@ export const PosView: React.FC<PosViewProps> = ({
               </div>
               <button
                 type="submit"
-                className="w-full py-3 rounded-xl bg-[#c2410c] text-white font-display font-bold uppercase tracking-wider cursor-pointer"
+                className="w-full py-3 rounded-xl bg-[#1d4ed8] text-white font-display font-bold uppercase tracking-wider cursor-pointer"
               >
                 Guardar y Seleccionar
               </button>
@@ -1873,8 +1974,8 @@ export const PosView: React.FC<PosViewProps> = ({
       <BnbQrModal
         open={bnbQrOpen}
         amount={qrTargetAmount}
-        gloss={`ACEROCAL-${new Date().getTime().toString().slice(-6)}`}
-        clientName={selectedClient?.name || 'VENTA MOSTRADOR'}
+        gloss={`ACERLIM-${new Date().getTime().toString().slice(-6)}`}
+        clientName={invoiceClientName.trim() || selectedClient?.name || 'VENTA MOSTRADOR'}
         onClose={() => setBnbQrOpen(false)}
         onPaymentConfirmed={(tx) => submitSale(tx)}
       />

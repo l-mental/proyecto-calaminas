@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import type {
   AuditLogEntry,
+  BillingType,
   BnbQrTransaction,
   Branch,
   CashRegisterShift,
@@ -13,6 +14,7 @@ import type {
   ProformaRecord,
   PurchaseOrder,
   SaleRecord,
+  SalesSummaryBreakdown,
   StaffUser,
   StockTransfer,
 } from '../src/types/calaminas';
@@ -716,10 +718,14 @@ function createInitialSeed(): DatabaseState {
     subtotal: 3396.0,
     discount: 0,
     freightCost: 150,
-    total: 3546.0,
+    baseTotal: 3546.0,
+    billingType: 'FACTURADA',
+    invoiceTaxRate: 0.16,
+    invoiceTaxAmount: 567.36,
+    total: 4113.36,
     paymentMethod: 'QR_BNB',
     cashPaid: 0,
-    qrPaid: 3546.0,
+    qrPaid: 4113.36,
     creditAmount: 0,
     status: 'COMPLETADA',
     deliveryType: 'ENVIO_OBRA',
@@ -728,7 +734,7 @@ function createInitialSeed(): DatabaseState {
     qrTransaction: {
       qrId: 401,
       gloss: 'FAC-000101',
-      amount: 3546.0,
+      amount: 4113.36,
       currency: 'BOB',
       expirationDate: todayIso.slice(0, 10),
       singleUse: true,
@@ -749,7 +755,7 @@ function createInitialSeed(): DatabaseState {
 
   const initialSale2: SaleRecord = {
     id: 'SALE-002',
-    invoiceNumber: 'FAC-000102',
+    invoiceNumber: 'NV-000102',
     createdAt: yesterdayIso,
     branchId: 'SUC-01',
     branchName: 'Planta Industrial Parque Industrial',
@@ -786,6 +792,10 @@ function createInitialSeed(): DatabaseState {
     subtotal: 4194.0,
     discount: 94.0,
     freightCost: 0,
+    baseTotal: 4100.0,
+    billingType: 'NO_FACTURADA',
+    invoiceTaxRate: 0,
+    invoiceTaxAmount: 0,
     total: 4100.0,
     paymentMethod: 'EFECTIVO',
     cashPaid: 4100.0,
@@ -836,9 +846,13 @@ function createInitialSeed(): DatabaseState {
     subtotal: 9059.4,
     discount: 59.4,
     freightCost: 350,
-    total: 9350.0,
+    baseTotal: 9350.0,
+    billingType: 'FACTURADA',
+    invoiceTaxRate: 0.16,
+    invoiceTaxAmount: 1496.0,
+    total: 10846.0,
     paymentMethod: 'MIXTO',
-    cashPaid: 4350.0,
+    cashPaid: 5846.0,
     qrPaid: 5000.0,
     creditAmount: 0,
     status: 'COMPLETADA',
@@ -998,7 +1012,7 @@ function createInitialSeed(): DatabaseState {
       openedBy: 'Administrador Sistema',
       initialCash: 1000.0,
       cashSales: 0,
-      qrSales: 3546.0,
+      qrSales: 4113.36,
       creditSales: 0,
       movements: [
         {
@@ -1021,6 +1035,15 @@ function createInitialSeed(): DatabaseState {
       username: 'admin',
       fullName: 'Administrador Sistema',
       role: 'ADMIN',
+      branchId: 'SUC-01',
+      active: true,
+      createdAt: twoDaysAgoIso,
+    },
+    {
+      id: 'USR-CONT-1',
+      username: 'contador',
+      fullName: 'Contador General',
+      role: 'CONTADOR',
       branchId: 'SUC-01',
       active: true,
       createdAt: twoDaysAgoIso,
@@ -1098,6 +1121,65 @@ function createInitialSeed(): DatabaseState {
 
 let cachedDb: DatabaseState | null = null;
 
+function migrateDatabaseState(parsed: DatabaseState): DatabaseState {
+  if (!Array.isArray(parsed.auditLogs)) {
+    parsed.auditLogs = [];
+  }
+  const existingIds = new Set(parsed.products.map((p) => p.id));
+  for (const extra of createExtraProducts()) {
+    if (!existingIds.has(extra.id)) {
+      parsed.products.push(extra);
+    }
+  }
+  // Non-destructive upgrade of existing sales records to billingType/16% schema
+  parsed.sales = (parsed.sales || []).map((s) => {
+    if (s.billingType && typeof s.baseTotal === 'number' && typeof s.invoiceTaxAmount === 'number') {
+      return s;
+    }
+    const inferredBilling: BillingType =
+      s.billingType ||
+      (s.invoiceNumber?.startsWith('NV-')
+        ? 'NO_FACTURADA'
+        : s.clientNit && s.clientNit !== '0'
+        ? 'FACTURADA'
+        : 'NO_FACTURADA');
+    if (inferredBilling === 'FACTURADA') {
+      const baseTotal =
+        typeof s.baseTotal === 'number' ? s.baseTotal : Number((s.total / 1.16).toFixed(2));
+      const invoiceTaxAmount = Number((s.total - baseTotal).toFixed(2));
+      return {
+        ...s,
+        billingType: 'FACTURADA',
+        baseTotal,
+        invoiceTaxRate: 0.16,
+        invoiceTaxAmount,
+      };
+    }
+    return {
+      ...s,
+      billingType: 'NO_FACTURADA',
+      baseTotal: typeof s.baseTotal === 'number' ? s.baseTotal : s.total,
+      invoiceTaxRate: 0,
+      invoiceTaxAmount: 0,
+    };
+  });
+
+  // Ensure default accountant user exists without overwriting existing staff or credentials
+  if (!parsed.staff.some((u) => u.role === 'CONTADOR')) {
+    parsed.staff.push({
+      id: 'USR-CONT-1',
+      username: 'contador',
+      fullName: 'Contador General',
+      role: 'CONTADOR',
+      branchId: parsed.branches[0]?.id || 'SUC-01',
+      active: true,
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  return parsed;
+}
+
 export function getDb(): DatabaseState {
   if (cachedDb) return cachedDb;
   try {
@@ -1106,17 +1188,7 @@ export function getDb(): DatabaseState {
     }
     if (fs.existsSync(DB_PATH)) {
       const raw = fs.readFileSync(DB_PATH, 'utf-8');
-      const parsed = JSON.parse(raw) as DatabaseState;
-      if (!Array.isArray(parsed.auditLogs)) {
-        parsed.auditLogs = [];
-      }
-      // Ensure new calamina products (translucent, thermal panel, botaguas) are available if upgrading
-      const existingIds = new Set(parsed.products.map((p) => p.id));
-      for (const extra of createExtraProducts()) {
-        if (!existingIds.has(extra.id)) {
-          parsed.products.push(extra);
-        }
-      }
+      const parsed = migrateDatabaseState(JSON.parse(raw) as DatabaseState);
       cachedDb = parsed;
       return cachedDb;
     }
@@ -1140,6 +1212,116 @@ export function saveDb(db: DatabaseState): void {
   } catch {
     // Keep cachedDb in memory if disk write is restricted
   }
+}
+
+export interface SalesQueryFilters {
+  fromDate?: string;
+  toDate?: string;
+  clientId?: string;
+  billingType?: BillingType | 'ALL';
+  branchId?: string;
+  paymentMethod?: string;
+  search?: string;
+  includeCancelled?: boolean;
+}
+
+/**
+ * Database-layer role-enforced query for sales.
+ * Strict security guarantee: role === 'CONTADOR' can NEVER retrieve NO_FACTURADA records.
+ */
+export function querySalesFromDb(
+  role: StaffUser['role'],
+  filters: SalesQueryFilters = {}
+): SaleRecord[] {
+  const db = getDb();
+  const effectiveBilling: BillingType | 'ALL' =
+    role === 'CONTADOR' ? 'FACTURADA' : filters.billingType || 'ALL';
+
+  const q = (filters.search || '').trim().toLowerCase();
+  const fromTs = filters.fromDate ? new Date(`${filters.fromDate}T00:00:00`).getTime() : null;
+  const toTs = filters.toDate ? new Date(`${filters.toDate}T23:59:59.999`).getTime() : null;
+
+  return db.sales.filter((s) => {
+    // Hard DB-level isolation for Accountant role
+    if (role === 'CONTADOR' && s.billingType !== 'FACTURADA') return false;
+    if (effectiveBilling !== 'ALL' && s.billingType !== effectiveBilling) return false;
+    if (filters.includeCancelled === false && s.status === 'ANULADA') return false;
+    if (filters.clientId && filters.clientId !== 'ALL' && s.clientId !== filters.clientId) {
+      return false;
+    }
+    if (filters.branchId && filters.branchId !== 'ALL' && s.branchId !== filters.branchId) {
+      return false;
+    }
+    if (
+      filters.paymentMethod &&
+      filters.paymentMethod !== 'ALL' &&
+      s.paymentMethod !== filters.paymentMethod
+    ) {
+      return false;
+    }
+    const saleTs = new Date(s.createdAt).getTime();
+    if (fromTs !== null && Number.isFinite(fromTs) && saleTs < fromTs) return false;
+    if (toTs !== null && Number.isFinite(toTs) && saleTs > toTs) return false;
+    if (q) {
+      const hit =
+        s.invoiceNumber.toLowerCase().includes(q) ||
+        s.clientName.toLowerCase().includes(q) ||
+        s.clientNit.toLowerCase().includes(q) ||
+        (s.qrTransaction?.voucherId || '').toLowerCase().includes(q) ||
+        s.items.some((it) => it.productName.toLowerCase().includes(q));
+      if (!hit) return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * Database-layer role-enforced summary aggregation.
+ * Strict security guarantee: CONTADOR only receives invoiced figures; non-invoiced & general totals are omitted.
+ */
+export function computeSalesSummaryForRole(
+  role: StaffUser['role'],
+  filters: Omit<SalesQueryFilters, 'billingType' | 'includeCancelled'> = {}
+): SalesSummaryBreakdown {
+  const validSales = querySalesFromDb(role, {
+    ...filters,
+    billingType: role === 'CONTADOR' ? 'FACTURADA' : 'ALL',
+    includeCancelled: false,
+  });
+
+  const invoiced = validSales.filter((s) => s.billingType === 'FACTURADA');
+  const invoicedCount = invoiced.length;
+  const invoicedBaseTotal = Number(
+    invoiced.reduce((acc, s) => acc + (s.baseTotal ?? s.total), 0).toFixed(2)
+  );
+  const invoicedTax16Total = Number(
+    invoiced.reduce((acc, s) => acc + (s.invoiceTaxAmount ?? 0), 0).toFixed(2)
+  );
+  const invoicedTotal = Number(invoiced.reduce((acc, s) => acc + s.total, 0).toFixed(2));
+
+  if (role === 'CONTADOR') {
+    return {
+      invoicedCount,
+      invoicedBaseTotal,
+      invoicedTax16Total,
+      invoicedTotal,
+    };
+  }
+
+  const nonInvoiced = validSales.filter((s) => s.billingType !== 'FACTURADA');
+  const nonInvoicedCount = nonInvoiced.length;
+  const nonInvoicedTotal = Number(nonInvoiced.reduce((acc, s) => acc + s.total, 0).toFixed(2));
+
+  return {
+    invoicedCount,
+    invoicedBaseTotal,
+    invoicedTax16Total,
+    invoicedTotal,
+    nonInvoicedCount,
+    nonInvoicedTotal,
+    generalCount: invoicedCount + nonInvoicedCount,
+    generalTotal: Number((invoicedTotal + nonInvoicedTotal).toFixed(2)),
+  };
 }
 
 export function appendAuditLog(

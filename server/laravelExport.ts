@@ -2,17 +2,17 @@ import JSZip from 'jszip';
 
 export async function buildLaravelProjectZip(): Promise<Buffer> {
   const zip = new JSZip();
-  const root = zip.folder('acerocal-laravel-11')!;
+  const root = zip.folder('acerlim-laravel-11')!;
 
   // 1. Root configuration files
   root.file(
     'composer.json',
     JSON.stringify(
       {
-        name: 'acerocal/sistema-ventas-calaminas',
+        name: 'acerlim/sistema-ventas-calaminas',
         type: 'project',
         description:
-          'ACEROCAL - Sistema integral Laravel 11 para fábrica y venta de calaminas, bobinas, corte a medida y Pago QR BNB.',
+          'ACERLIM · Cubriendo tu Hogar - Sistema integral Laravel 11 para fábrica de calaminas, control de facturación (+16%), rol contador y Pago QR BNB.',
         license: 'MIT',
         require: {
           php: '^8.2',
@@ -71,7 +71,7 @@ export async function buildLaravelProjectZip(): Promise<Buffer> {
 
   root.file(
     '.env.example',
-    `APP_NAME="ACEROCAL Fábrica de Calaminas"
+    `APP_NAME="ACERLIM · Cubriendo tu Hogar"
 APP_ENV=local
 APP_KEY=
 APP_DEBUG=true
@@ -81,7 +81,7 @@ APP_URL=http://localhost:8000
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_DATABASE=acerocal_calaminas
+DB_DATABASE=acerlim_calaminas
 DB_USERNAME=root
 DB_PASSWORD=
 
@@ -90,6 +90,10 @@ DB_PASSWORD=
 
 SESSION_DRIVER=database
 SESSION_LIFETIME=10080
+
+# Credenciales iniciales para Seeder (definir en .env antes de ejecutar db:seed)
+SEED_ADMIN_PASSWORD=
+SEED_CONTADOR_PASSWORD=
 
 # Banco Nacional de Bolivia - Open Banking QR Simple V2
 BNB_MODE=SIMULADOR
@@ -121,45 +125,31 @@ export default defineConfig({
 
   root.file(
     'README.md',
-    `# ACEROCAL — Sistema de Ventas para Fábrica de Calaminas (Laravel 11)
+    `# ACERLIM · Cubriendo tu Hogar — Sistema de Ventas para Fábrica de Calaminas (Laravel 11)
 
-Proyecto completo en **Laravel 11 + Blade + Tailwind CSS + MySQL/SQLite** adaptado para fábricas y comercializadoras de calaminas en Bolivia.
+Proyecto completo en **Laravel 11 + Blade + Tailwind CSS + MySQL/SQLite** adaptado para **ACERLIM · Cubriendo tu Hogar**.
 
 ## Módulos Incluidos
-1. **Login Industrial & Configurador Inicial**: Acceso con roles (\`ADMIN\`, \`VENDEDOR\`, \`OPERADOR_CORTE\`, \`ALMACENERO\`).
-2. **Tablero Principal**: Rendimiento configurable por período (Hoy, Semana, Mes, Bimestre, Trimestre, Año) y stock por línea de calamina.
-3. **Mostrador POS & Cotizador a Medida**:
-   - Perfiles: Ondulada, Trapezoidal T101, Teja Española, Policarbonato Traslúcido, Panel Termoacústico PUR, Cumbreras, Perfiles C y Tornillos EPDM.
-   - **13 Colores RAL / Acabados** y **Calibres 24–32**.
-   - **Calculadora de Techo** (incluye opción automática de láminas traslúcidas, cumbreras y tornillos) y **Simulador Visual de Techo SVG**.
-   - Retiro en Planta vs Envío a Obra, Descuento Mayorista 5% y Proformas.
-4. **Órdenes de Corte en Roladora**: Cola de producción (\`PENDIENTE\`, \`EN_ROLADORA\`, \`LISTO\`, \`ENTREGADO\`).
-5. **Almacén Multi-Sucursal y Bobinas Madre**: Control por metro lineal, bobinas por color RAL y traspasos entre sucursales.
-6. **Pago QR Simple BNB Open Banking V2**:
-   - \`BnbQrService\` completo con Servicios 5–10 (\`auth/token\`, \`UpdateCredentials\`, \`getQRWithImageAsync\`, \`getQRStatusAsync\`, \`CancelQRByIdAsync\`) y webhook \`POST /api/bnb/ReceiveNotification\`.
-   - Incluye modo **SIMULADOR** local listo para pruebas sin credenciales bancarias.
-7. **Arqueo de Caja, Historial con Despacho y Seguridad / Auditoría**.
+1. **Login & Control de Roles (\`ADMIN\`, \`VENDEDOR\`, \`OPERADOR_CORTE\`, \`ALMACENERO\`, \`CONTADOR\`)**:
+   - El rol **CONTADOR** cuenta con aislamiento estricto tanto en middleware HTTP como en scopes Eloquent (\`Sale::forRole()\`), accediendo únicamente a ventas \`FACTURADA\`, sus detalles y reportes contables.
+2. **Clasificación de Ventas (+16% Automático)**:
+   - \`FACTURADA\`: Aplica automáticamente un **+16%** sobre el \`base_total\`.
+   - \`NO_FACTURADA\`: Mantiene el precio base original.
+3. **Control de Facturación & Reportes Contables**:
+   - Consulta exclusiva de ventas facturadas, filtros por fecha/cliente/facturación y exportación Excel (CSV/XLSX) + impresión PDF.
+4. **Panel Administrador**: Desglose completo de Ventas Facturadas, No Facturadas, Total General, cantidad de ventas y monto acumulado del 16%.
+5. **Mostrador POS, Órdenes de Corte, Bobinas RAL y Pago QR Simple BNB Open Banking V2**.
 
 ## Instalación Rápida
 \`\`\`bash
 composer install
 cp .env.example .env
 php artisan key:generate
-# Configura tu base de datos MySQL o usa SQLite (touch database/database.sqlite)
+# Define SEED_ADMIN_PASSWORD y SEED_CONTADOR_PASSWORD en .env
 php artisan migrate --seed
 npm install && npm run build
 php artisan serve
 \`\`\`
-
-Credenciales iniciales sembradas por \`AcerocalSeeder\`:
-- **Usuario**: \`admin\`
-- **Clave**: \`acerocal2026\` (cámbiala al iniciar en producción).
-
-## Despliegue en Vercel (PHP Runtime)
-Este paquete incluye \`vercel.json\` y \`api/index.php\` configurados con \`vercel-php\`:
-1. Sube la carpeta a GitHub / GitLab o ejecuta \`vercel\`.
-2. Configura las variables de entorno en Vercel (\`APP_KEY\`, \`DB_CONNECTION\`, \`DB_HOST\`, \`DB_DATABASE\`, \`DB_USERNAME\`, \`DB_PASSWORD\`, \`VIEW_COMPILED_PATH=/tmp\`, \`APP_SERVICES_CACHE=/tmp/services.php\`, \`APP_PACKAGES_CACHE=/tmp/packages.php\`, \`APP_CONFIG_CACHE=/tmp/config.php\`, \`APP_ROUTES_CACHE=/tmp/routes.php\`).
-3. Ejecuta \`npm run build\` como Build Command (ya configurado en \`vercel.json\`).
 `
   );
 
@@ -248,7 +238,7 @@ return new class extends Migration {
             $table->id();
             $table->string('username', 60)->unique();
             $table->string('full_name');
-            $table->enum('role', ['ADMIN', 'VENDEDOR', 'OPERADOR_CORTE', 'ALMACENERO'])->default('VENDEDOR');
+            $table->enum('role', ['ADMIN', 'VENDEDOR', 'OPERADOR_CORTE', 'ALMACENERO', 'CONTADOR'])->default('VENDEDOR');
             $table->foreignId('branch_id')->constrained('branches');
             $table->string('password');
             $table->boolean('active')->default(true);
@@ -379,6 +369,10 @@ return new class extends Migration {
             $table->decimal('subtotal', 12, 2);
             $table->decimal('discount', 12, 2)->default(0);
             $table->decimal('freight_cost', 12, 2)->default(0);
+            $table->decimal('base_total', 12, 2);
+            $table->enum('billing_type', ['FACTURADA', 'NO_FACTURADA'])->default('NO_FACTURADA');
+            $table->decimal('invoice_tax_rate', 5, 4)->default(0);
+            $table->decimal('invoice_tax_amount', 12, 2)->default(0);
             $table->decimal('total', 12, 2);
             $table->enum('payment_method', ['EFECTIVO', 'QR_BNB', 'MIXTO', 'CREDITO']);
             $table->decimal('cash_paid', 12, 2)->default(0);
@@ -730,13 +724,29 @@ use Illuminate\\Database\\Eloquent\\Model;
 
 class Sale extends Model
 {
+    public const INVOICE_TAX_RATE = 0.16;
+
     protected $fillable = [
         'invoice_number', 'branch_id', 'user_id', 'client_id',
         'total_linear_meters', 'total_area_sqm', 'total_weight_kg',
-        'subtotal', 'discount', 'freight_cost', 'total',
+        'subtotal', 'discount', 'freight_cost', 'base_total',
+        'billing_type', 'invoice_tax_rate', 'invoice_tax_amount', 'total',
         'payment_method', 'cash_paid', 'qr_paid', 'credit_amount',
         'status', 'delivery_type', 'dispatch_status', 'delivery_address', 'notes',
     ];
+
+    public function scopeInvoiced($query)
+    {
+        return $query->where('billing_type', 'FACTURADA');
+    }
+
+    public function scopeForRole($query, User $user)
+    {
+        if ($user->role === 'CONTADOR') {
+            return $query->where('billing_type', 'FACTURADA');
+        }
+        return $query;
+    }
 
     public function items()
     {
@@ -1166,7 +1176,31 @@ class BnbQrService
 `
   );
 
-  // 6. Controllers
+  // 6. Middleware & Controllers
+  root.file(
+    'app/Http/Middleware/EnsureRole.php',
+    `<?php
+
+namespace App\\Http\\Middleware;
+
+use Closure;
+use Illuminate\\Http\\Request;
+use Symfony\\Component\\HttpFoundation\\Response;
+
+class EnsureRole
+{
+    public function handle(Request $request, Closure $next, string ...$roles): Response
+    {
+        $user = $request->user();
+        if (!$user || !$user->active || !in_array($user->role, $roles, true)) {
+            abort(403, 'Acceso denegado: tu rol no está autorizado para esta sección o consulta.');
+        }
+        return $next($request);
+    }
+}
+`
+  );
+
   root.file(
     'app/Http/Controllers/AuthController.php',
     `<?php
@@ -1195,6 +1229,9 @@ class AuthController extends Controller
             $request->session()->regenerate();
             $user = Auth::user();
             AuditLog::record('SEGURIDAD', 'Inicio de Sesión', 'Ingreso al sistema @' . $user->username, $user->full_name, $user->role);
+            if ($user->role === 'CONTADOR') {
+                return redirect()->route('billing.index');
+            }
             return redirect()->intended(route('dashboard'));
         }
 
@@ -1229,6 +1266,10 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
+        if ($request->user()?->role === 'CONTADOR') {
+            return redirect()->route('billing.index');
+        }
+
         $period = $request->get('period', 'day');
         $branchId = session('active_branch_id', Branch::first()?->id ?? 1);
 
@@ -1241,9 +1282,24 @@ class DashboardController extends Controller
             $salesQuery->where('created_at', '>=', now()->subDays(30));
         }
 
-        $salesCount = $salesQuery->count();
-        $revenue = (float) $salesQuery->sum('total');
+        $allSales = (clone $salesQuery)->get();
+        $invoiced = $allSales->where('billing_type', 'FACTURADA');
+        $nonInvoiced = $allSales->where('billing_type', 'NO_FACTURADA');
+
+        $salesCount = $allSales->count();
+        $revenue = (float) $allSales->sum('total');
         $avgTicket = $salesCount > 0 ? $revenue / $salesCount : 0;
+
+        $summary = [
+            'invoiced_count' => $invoiced->count(),
+            'invoiced_total' => (float) $invoiced->sum('total'),
+            'invoiced_base' => (float) $invoiced->sum('base_total'),
+            'tax_16_total' => (float) $invoiced->sum('invoice_tax_amount'),
+            'non_invoiced_count' => $nonInvoiced->count(),
+            'non_invoiced_total' => (float) $nonInvoiced->sum('total'),
+            'general_count' => $salesCount,
+            'general_total' => $revenue,
+        ];
 
         $products = Product::with('stocks')->where('active', true)->get();
         $coils = CoilStock::where('status', '!=', 'AGOTADA')->limit(6)->get();
@@ -1252,7 +1308,7 @@ class DashboardController extends Controller
 
         return view('dashboard', compact(
             'period', 'branchId', 'branches', 'salesCount', 'revenue', 'avgTicket',
-            'products', 'coils', 'cutOrders'
+            'summary', 'products', 'coils', 'cutOrders'
         ));
     }
 
@@ -1306,6 +1362,7 @@ class PosController extends Controller
         $data = $request->validate([
             'branch_id' => 'required|exists:branches,id',
             'client_id' => 'required|exists:clients,id',
+            'billing_type' => 'nullable|in:FACTURADA,NO_FACTURADA',
             'payment_method' => 'required|in:EFECTIVO,QR_BNB,MIXTO,CREDITO',
             'delivery_type' => 'nullable|in:RETIRO_PLANTA,ENVIO_OBRA',
             'delivery_address' => 'nullable|string|max:255',
@@ -1361,11 +1418,16 @@ class PosController extends Controller
 
             $discount = (float) ($data['discount'] ?? 0);
             $freight = (float) ($data['freight_cost'] ?? 0);
-            $total = max(0, round($subtotal - $discount + $freight, 2));
+            $baseTotal = max(0, round($subtotal - $discount + $freight, 2));
+            $billingType = ($data['billing_type'] ?? 'NO_FACTURADA') === 'FACTURADA' ? 'FACTURADA' : 'NO_FACTURADA';
+            $invoiceTaxRate = $billingType === 'FACTURADA' ? Sale::INVOICE_TAX_RATE : 0.0;
+            $invoiceTaxAmount = $billingType === 'FACTURADA' ? round($baseTotal * Sale::INVOICE_TAX_RATE, 2) : 0.0;
+            $total = round($baseTotal + $invoiceTaxAmount, 2);
             $seq = (Sale::max('id') ?? 0) + 1;
+            $prefix = $billingType === 'FACTURADA' ? 'FAC-' : 'NV-';
 
             $sale = Sale::create([
-                'invoice_number' => 'FAC-' . str_pad((string)$seq, 6, '0', STR_PAD_LEFT),
+                'invoice_number' => $prefix . str_pad((string)$seq, 6, '0', STR_PAD_LEFT),
                 'branch_id' => $branch->id,
                 'user_id' => $user->id,
                 'client_id' => $client->id,
@@ -1375,6 +1437,10 @@ class PosController extends Controller
                 'subtotal' => $subtotal,
                 'discount' => $discount,
                 'freight_cost' => $freight,
+                'base_total' => $baseTotal,
+                'billing_type' => $billingType,
+                'invoice_tax_rate' => $invoiceTaxRate,
+                'invoice_tax_amount' => $invoiceTaxAmount,
                 'total' => $total,
                 'payment_method' => $data['payment_method'],
                 'cash_paid' => $data['payment_method'] === 'EFECTIVO' ? $total : 0,
@@ -1528,6 +1594,7 @@ namespace App\\Http\\Controllers;
 
 use App\\Models\\AuditLog;
 use App\\Models\\Branch;
+use App\\Models\\Client;
 use App\\Models\\CoilStock;
 use App\\Models\\CutOrder;
 use App\\Models\\Product;
@@ -1557,10 +1624,103 @@ class OperationsController extends Controller
         return back();
     }
 
-    public function sales()
+    public function sales(Request $request)
     {
+        if ($request->user()?->role === 'CONTADOR') {
+            abort(403, 'Acceso denegado: el contador solo puede consultar ventas facturadas.');
+        }
         $sales = Sale::with(['client', 'branch', 'items'])->latest()->get();
         return view('sales.index', compact('sales'));
+    }
+
+    public function billing(Request $request)
+    {
+        $query = Sale::invoiced()->with(['client', 'branch', 'items'])->latest();
+        if ($request->filled('from')) {
+            $query->whereDate('created_at', '>=', $request->input('from'));
+        }
+        if ($request->filled('to')) {
+            $query->whereDate('created_at', '<=', $request->input('to'));
+        }
+        if ($request->filled('client_id') && $request->input('client_id') !== 'ALL') {
+            $query->where('client_id', (int) $request->input('client_id'));
+        }
+        if ($request->filled('q')) {
+            $term = $request->input('q');
+            $query->where(function ($sub) use ($term) {
+                $sub->where('invoice_number', 'like', "%{$term}%")
+                    ->orWhereHas('client', fn($c) => $c->where('name', 'like', "%{$term}%"));
+            });
+        }
+        $sales = $query->get();
+        $clients = Client::orderBy('name')->get();
+        $totals = [
+            'count' => $sales->count(),
+            'base' => (float) $sales->sum('base_total'),
+            'tax' => (float) $sales->sum('invoice_tax_amount'),
+            'total' => (float) $sales->sum('total'),
+        ];
+        return view('billing.index', compact('sales', 'clients', 'totals'));
+    }
+
+    public function reports(Request $request)
+    {
+        $user = $request->user();
+        $requestedType = $request->input('billing_type', $user->role === 'CONTADOR' ? 'FACTURADA' : 'ALL');
+        if ($user->role === 'CONTADOR' && $requestedType !== 'FACTURADA') {
+            abort(403, 'Acceso denegado: solo puede consultar reportes de ventas facturadas.');
+        }
+
+        $query = Sale::forRole($user)->with(['client', 'branch', 'items'])->latest();
+        if ($user->role !== 'CONTADOR' && in_array($requestedType, ['FACTURADA', 'NO_FACTURADA'], true)) {
+            $query->where('billing_type', $requestedType);
+        }
+        if ($request->filled('from')) {
+            $query->whereDate('created_at', '>=', $request->input('from'));
+        }
+        if ($request->filled('to')) {
+            $query->whereDate('created_at', '<=', $request->input('to'));
+        }
+        if ($request->filled('client_id') && $request->input('client_id') !== 'ALL') {
+            $query->where('client_id', (int) $request->input('client_id'));
+        }
+
+        $sales = $query->get();
+        $clients = Client::orderBy('name')->get();
+
+        $summary = [
+            'invoiced_count' => $sales->where('billing_type', 'FACTURADA')->count(),
+            'invoiced_total' => (float) $sales->where('billing_type', 'FACTURADA')->sum('total'),
+            'tax_16' => (float) $sales->where('billing_type', 'FACTURADA')->sum('invoice_tax_amount'),
+            'non_invoiced_count' => $user->role === 'CONTADOR' ? null : $sales->where('billing_type', 'NO_FACTURADA')->count(),
+            'non_invoiced_total' => $user->role === 'CONTADOR' ? null : (float) $sales->where('billing_type', 'NO_FACTURADA')->sum('total'),
+            'general_total' => $user->role === 'CONTADOR' ? null : (float) $sales->sum('total'),
+        ];
+
+        if ($request->input('export') === 'csv') {
+            $filename = 'ACERLIM-Reporte-' . ($user->role === 'CONTADOR' ? 'Facturadas-' : '') . now()->format('Y-m-d') . '.csv';
+            return response()->streamDownload(function () use ($sales) {
+                $out = fopen('php://output', 'w');
+                fwrite($out, "\xEF\xBB\xBF");
+                fputcsv($out, ['Comprobante', 'Fecha', 'Cliente', 'NIT/CI', 'Tipo', 'Base Bs', 'Recargo 16% Bs', 'Total Bs', 'Metodo']);
+                foreach ($sales as $s) {
+                    fputcsv($out, [
+                        $s->invoice_number,
+                        $s->created_at?->format('Y-m-d H:i'),
+                        $s->client?->name,
+                        $s->client?->nit_ci,
+                        $s->billing_type,
+                        $s->base_total,
+                        $s->invoice_tax_amount,
+                        $s->total,
+                        $s->payment_method,
+                    ]);
+                }
+                fclose($out);
+            }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }
+
+        return view('reports.index', compact('sales', 'clients', 'summary', 'requestedType'));
     }
 
     public function updateDispatch(Request $request, Sale $sale)
@@ -1588,6 +1748,7 @@ use App\\Http\\Controllers\\AuthController;
 use App\\Http\\Controllers\\DashboardController;
 use App\\Http\\Controllers\\OperationsController;
 use App\\Http\\Controllers\\PosController;
+use App\\Http\\Middleware\\EnsureRole;
 use Illuminate\\Support\\Facades\\Route;
 
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -1595,18 +1756,23 @@ Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 Route::middleware('auth')->group(function () {
-    Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
-    Route::post('/branch/switch', [DashboardController::class, 'switchBranch'])->name('branch.switch');
+    Route::middleware(EnsureRole::class . ':ADMIN,VENDEDOR,OPERADOR_CORTE,ALMACENERO')->group(function () {
+        Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+        Route::post('/branch/switch', [DashboardController::class, 'switchBranch'])->name('branch.switch');
+        Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
+        Route::post('/pos/sales', [PosController::class, 'storeSale'])->name('pos.sales.store');
+        Route::get('/inventory', [OperationsController::class, 'inventory'])->name('inventory.index');
+        Route::get('/cut-orders', [OperationsController::class, 'cutOrders'])->name('cut-orders.index');
+        Route::patch('/cut-orders/{cutOrder}', [OperationsController::class, 'updateCutOrderStatus'])->name('cut-orders.update');
+        Route::get('/sales', [OperationsController::class, 'sales'])->name('sales.index');
+        Route::patch('/sales/{sale}/dispatch', [OperationsController::class, 'updateDispatch'])->name('sales.dispatch');
+        Route::get('/audit', [OperationsController::class, 'audit'])->name('audit.index');
+    });
 
-    Route::get('/pos', [PosController::class, 'index'])->name('pos.index');
-    Route::post('/pos/sales', [PosController::class, 'storeSale'])->name('pos.sales.store');
-
-    Route::get('/inventory', [OperationsController::class, 'inventory'])->name('inventory.index');
-    Route::get('/cut-orders', [OperationsController::class, 'cutOrders'])->name('cut-orders.index');
-    Route::patch('/cut-orders/{cutOrder}', [OperationsController::class, 'updateCutOrderStatus'])->name('cut-orders.update');
-    Route::get('/sales', [OperationsController::class, 'sales'])->name('sales.index');
-    Route::patch('/sales/{sale}/dispatch', [OperationsController::class, 'updateDispatch'])->name('sales.dispatch');
-    Route::get('/audit', [OperationsController::class, 'audit'])->name('audit.index');
+    Route::middleware(EnsureRole::class . ':ADMIN,CONTADOR')->group(function () {
+        Route::get('/billing', [OperationsController::class, 'billing'])->name('billing.index');
+        Route::get('/reports', [OperationsController::class, 'reports'])->name('reports.index');
+    });
 });
 `
   );
@@ -1631,7 +1797,7 @@ Route::middleware('web')->group(function () {
 
   // 8. Seeder
   root.file(
-    'database/seeders/AcerocalSeeder.php',
+    'database/seeders/AcerlimSeeder.php',
     `<?php
 
 namespace Database\\Seeders;
@@ -1644,8 +1810,9 @@ use App\\Models\\Product;
 use App\\Models\\User;
 use Illuminate\\Database\\Seeder;
 use Illuminate\\Support\\Facades\\Hash;
+use Illuminate\\Support\\Str;
 
-class AcerocalSeeder extends Seeder
+class AcerlimSeeder extends Seeder
 {
     public function run(): void
     {
@@ -1653,12 +1820,24 @@ class AcerocalSeeder extends Seeder
         $cbb = Branch::create(['code' => 'SUC-02', 'name' => 'Sucursal Cochabamba', 'city' => 'Cochabamba', 'address' => 'Av. Blanco Galindo Km 6.5', 'is_factory' => false]);
         $lpb = Branch::create(['code' => 'SUC-03', 'name' => 'Agencia El Alto', 'city' => 'La Paz', 'address' => 'Av. 6 de Marzo N° 410', 'is_factory' => false]);
 
+        $adminPass = env('SEED_ADMIN_PASSWORD') ?: Str::random(16);
+        $contadorPass = env('SEED_CONTADOR_PASSWORD') ?: Str::random(16);
+
         User::create([
             'username' => 'admin',
-            'full_name' => 'Administrador Sistema',
+            'full_name' => 'Administrador ACERLIM',
             'role' => 'ADMIN',
             'branch_id' => $scz->id,
-            'password' => Hash::make('acerocal2026'),
+            'password' => Hash::make($adminPass),
+            'active' => true,
+        ]);
+
+        User::create([
+            'username' => 'contador',
+            'full_name' => 'Contador General ACERLIM',
+            'role' => 'CONTADOR',
+            'branch_id' => $scz->id,
+            'password' => Hash::make($contadorPass),
             'active' => true,
         ]);
 
@@ -1708,12 +1887,14 @@ class AcerocalSeeder extends Seeder
   height: 4px;
   background-image: repeating-linear-gradient(
     90deg,
-    #0b1324 0px,
-    #0b1324 14px,
-    #c2410c 14px,
-    #c2410c 28px,
-    #f59e0b 28px,
-    #f59e0b 36px
+    #1d4ed8 0px,
+    #1d4ed8 14px,
+    #eab308 14px,
+    #eab308 24px,
+    #0b1324 24px,
+    #0b1324 38px,
+    #64748b 38px,
+    #64748b 46px
   );
 }
 `
@@ -1729,7 +1910,7 @@ class AcerocalSeeder extends Seeder
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>ACEROCAL · Sistema de Ventas para Fábrica de Calaminas</title>
+    <title>ACERLIM · Cubriendo tu Hogar</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Outfit:ital,wght@0,600..900;1,700..900&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -1738,22 +1919,31 @@ class AcerocalSeeder extends Seeder
     <div class="industrial-top-strip w-full sticky top-0 z-50"></div>
     <div class="flex-1 flex min-h-0">
         @auth
+        @php $isContador = auth()->user()->role === 'CONTADOR'; @endphp
         <aside class="w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col justify-between p-4 shrink-0">
             <div>
                 <div class="flex items-center gap-3 pb-4 border-b border-slate-100 dark:border-slate-800 mb-4">
-                    <div class="w-10 h-10 rounded-xl bg-[#c2410c] text-white flex items-center justify-center font-black">AC</div>
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-[#1d4ed8] to-[#0b1324] text-[#eab308] flex items-center justify-center font-black">AC</div>
                     <div>
-                        <div class="font-black italic text-lg leading-none">ACEROCAL</div>
-                        <div class="text-[10px] font-bold tracking-widest uppercase text-[#c2410c]">PRO CALAMINAS</div>
+                        <div class="font-black italic text-lg leading-none text-[#1d4ed8]">ACERLIM</div>
+                        <div class="text-[9px] font-bold tracking-widest uppercase text-[#d97706]">CUBRIENDO TU HOGAR</div>
                     </div>
                 </div>
                 <nav class="space-y-1 text-xs font-bold uppercase tracking-wide">
-                    <a href="{{ route('dashboard') }}" class="block px-3.5 py-2.5 rounded-xl {{ request()->routeIs('dashboard') ? 'bg-orange-50 text-[#c2410c]' : 'text-slate-600 hover:bg-slate-100' }}">Tablero Principal</a>
-                    <a href="{{ route('pos.index') }}" class="block px-3.5 py-2.5 rounded-xl {{ request()->routeIs('pos.*') ? 'bg-orange-50 text-[#c2410c]' : 'text-slate-600 hover:bg-slate-100' }}">Cotizar / POS Mostrador</a>
-                    <a href="{{ route('cut-orders.index') }}" class="block px-3.5 py-2.5 rounded-xl {{ request()->routeIs('cut-orders.*') ? 'bg-orange-50 text-[#c2410c]' : 'text-slate-600 hover:bg-slate-100' }}">Órdenes de Corte</a>
-                    <a href="{{ route('inventory.index') }}" class="block px-3.5 py-2.5 rounded-xl {{ request()->routeIs('inventory.*') ? 'bg-orange-50 text-[#c2410c]' : 'text-slate-600 hover:bg-slate-100' }}">Almacén y Bobinas</a>
-                    <a href="{{ route('sales.index') }}" class="block px-3.5 py-2.5 rounded-xl {{ request()->routeIs('sales.*') ? 'bg-orange-50 text-[#c2410c]' : 'text-slate-600 hover:bg-slate-100' }}">Historial Ventas</a>
-                    <a href="{{ route('audit.index') }}" class="block px-3.5 py-2.5 rounded-xl {{ request()->routeIs('audit.*') ? 'bg-orange-50 text-[#c2410c]' : 'text-slate-600 hover:bg-slate-100' }}">Seguridad / Auditoría</a>
+                    @if(!$isContador)
+                        <a href="{{ route('dashboard') }}" class="block px-3.5 py-2.5 rounded-xl {{ request()->routeIs('dashboard') ? 'bg-blue-50 text-[#1d4ed8]' : 'text-slate-600 hover:bg-slate-100' }}">Tablero Principal</a>
+                        <a href="{{ route('pos.index') }}" class="block px-3.5 py-2.5 rounded-xl {{ request()->routeIs('pos.*') ? 'bg-blue-50 text-[#1d4ed8]' : 'text-slate-600 hover:bg-slate-100' }}">Cotizar / POS Mostrador</a>
+                        <a href="{{ route('cut-orders.index') }}" class="block px-3.5 py-2.5 rounded-xl {{ request()->routeIs('cut-orders.*') ? 'bg-blue-50 text-[#1d4ed8]' : 'text-slate-600 hover:bg-slate-100' }}">Órdenes de Corte</a>
+                        <a href="{{ route('inventory.index') }}" class="block px-3.5 py-2.5 rounded-xl {{ request()->routeIs('inventory.*') ? 'bg-blue-50 text-[#1d4ed8]' : 'text-slate-600 hover:bg-slate-100' }}">Almacén y Bobinas</a>
+                        <a href="{{ route('sales.index') }}" class="block px-3.5 py-2.5 rounded-xl {{ request()->routeIs('sales.*') ? 'bg-blue-50 text-[#1d4ed8]' : 'text-slate-600 hover:bg-slate-100' }}">Historial Ventas</a>
+                    @endif
+                    @if(in_array(auth()->user()->role, ['ADMIN', 'CONTADOR'], true))
+                        <a href="{{ route('billing.index') }}" class="block px-3.5 py-2.5 rounded-xl {{ request()->routeIs('billing.*') ? 'bg-blue-50 text-[#1d4ed8]' : 'text-slate-600 hover:bg-slate-100' }}">Control Facturación</a>
+                        <a href="{{ route('reports.index') }}" class="block px-3.5 py-2.5 rounded-xl {{ request()->routeIs('reports.*') ? 'bg-blue-50 text-[#1d4ed8]' : 'text-slate-600 hover:bg-slate-100' }}">Reportes Contables</a>
+                    @endif
+                    @if(!$isContador)
+                        <a href="{{ route('audit.index') }}" class="block px-3.5 py-2.5 rounded-xl {{ request()->routeIs('audit.*') ? 'bg-blue-50 text-[#1d4ed8]' : 'text-slate-600 hover:bg-slate-100' }}">Seguridad / Auditoría</a>
+                    @endif
                 </nav>
             </div>
             <form method="POST" action="{{ route('logout') }}" class="pt-4 border-t border-slate-100">
@@ -1782,40 +1972,40 @@ class AcerocalSeeder extends Seeder
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>ACEROCAL · Acceso al Sistema</title>
+    <title>ACERLIM · Acceso al Sistema</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-slate-100 flex items-center justify-center p-6">
     <div class="w-full max-w-5xl rounded-3xl overflow-hidden shadow-2xl bg-white border border-slate-200">
         <div class="industrial-top-strip w-full"></div>
         <div class="grid grid-cols-1 lg:grid-cols-12">
-            <div class="lg:col-span-6 p-10 text-white bg-gradient-to-br from-[#070d1c] via-[#0b1324] to-[#9a3412] flex flex-col justify-between">
+            <div class="lg:col-span-6 p-10 text-white bg-gradient-to-br from-[#070d1c] via-[#0b1324] to-[#1d4ed8] flex flex-col justify-between">
                 <div>
-                    <p class="text-[11px] font-bold tracking-widest uppercase text-orange-400 mb-2">FÁBRICA & LAMINADORA DE TECHOS METÁLICOS</p>
-                    <h1 class="text-5xl font-black italic tracking-tight mb-4">ACERO<span class="text-[#ff5a1f]">CAL</span></h1>
-                    <p class="text-sm text-slate-300 mb-6">Sistema Laravel 11 para venta de calaminas a medida, control de bobinas RAL, corte en roladora, stock multi-sucursal y Pago QR BNB.</p>
+                    <p class="text-[11px] font-bold tracking-widest uppercase text-[#eab308] mb-2">CUBRIENDO TU HOGAR · PLANTA DE CALAMINAS</p>
+                    <h1 class="text-5xl font-black italic tracking-tight mb-4">ACER<span class="text-[#eab308]">LIM</span></h1>
+                    <p class="text-sm text-slate-200 mb-6">Sistema Laravel 11 para venta de calaminas a medida, facturación (+16%), rol exclusivo Contador, control de bobinas RAL y Pago QR BNB.</p>
                 </div>
                 <div class="text-xs font-bold uppercase tracking-wider text-slate-300 border-t border-white/10 pt-4">
-                    13 COLORES RAL · CORTE EXACTO · QR BNB OPEN BANKING
+                    FACTURACIÓN +16% · ROL CONTADOR AISLADO · QR BNB
                 </div>
             </div>
             <div class="lg:col-span-6 p-10 flex flex-col justify-center">
                 <h2 class="text-2xl font-black italic uppercase mb-2">ACCESO AL SISTEMA</h2>
-                <p class="text-sm text-slate-500 mb-6">Ingresa tus credenciales para operar el mostrador y planta.</p>
+                <p class="text-sm text-slate-500 mb-6">Ingresa como Administrador, Vendedor o Contador (acceso exclusivo a ventas facturadas).</p>
                 @if($errors->any())
                     <div class="mb-4 p-3 rounded-xl bg-red-50 text-red-700 text-xs font-semibold">{{ $errors->first() }}</div>
                 @endif
                 <form method="POST" action="{{ route('login.post') }}" class="space-y-4">
                     @csrf
                     <div>
-                        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Usuario</label>
+                        <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Usuario (admin / contador)</label>
                         <input type="text" name="username" value="{{ old('username', 'admin') }}" required class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm bg-slate-50">
                     </div>
                     <div>
                         <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Clave de Acceso</label>
                         <input type="password" name="password" required class="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm bg-slate-50">
                     </div>
-                    <button type="submit" class="w-full py-3.5 rounded-xl bg-[#c2410c] hover:bg-[#9a3412] text-white font-bold text-xs uppercase tracking-wider">Ingresar al Sistema</button>
+                    <button type="submit" class="w-full py-3.5 rounded-xl bg-[#1d4ed8] hover:bg-[#1e40af] text-white font-bold text-xs uppercase tracking-wider">Ingresar al Sistema</button>
                 </form>
             </div>
         </div>
@@ -1832,23 +2022,31 @@ class AcerocalSeeder extends Seeder
 <div class="space-y-6">
     <div class="flex items-center justify-between">
         <div>
-            <p class="text-xs font-bold uppercase tracking-wider text-[#c2410c]">FÁBRICA DE CALAMINAS Y CUBIERTAS</p>
-            <h1 class="text-3xl font-black italic uppercase">OPERACIONES ACEROCAL</h1>
+            <p class="text-xs font-bold uppercase tracking-wider text-[#1d4ed8]">ACERLIM · CUBRIENDO TU HOGAR</p>
+            <h1 class="text-3xl font-black italic uppercase">PANEL DE CONTROL Y VENTAS</h1>
         </div>
-        <a href="{{ route('pos.index') }}" class="px-5 py-3 rounded-xl bg-[#c2410c] text-white text-xs font-bold uppercase tracking-wider">Vender / Cotizar</a>
+        <a href="{{ route('pos.index') }}" class="px-5 py-3 rounded-xl bg-[#1d4ed8] text-white text-xs font-bold uppercase tracking-wider">Vender / Cotizar</a>
     </div>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="p-5 rounded-2xl bg-white border border-blue-200">
+            <div class="text-xs font-bold uppercase text-[#1d4ed8]">Ventas Facturadas (+16%)</div>
+            <div class="text-2xl font-black mt-2">Bs {{ number_format($summary['invoiced_total'], 2) }}</div>
+            <div class="text-[11px] text-slate-500 mt-1">{{ $summary['invoiced_count'] }} ventas · Base Bs {{ number_format($summary['invoiced_base'], 2) }}</div>
+        </div>
         <div class="p-5 rounded-2xl bg-white border border-slate-200">
-            <div class="text-xs font-bold uppercase text-slate-400">Cantidad de Ventas</div>
-            <div class="text-3xl font-black mt-2">{{ $salesCount }}</div>
+            <div class="text-xs font-bold uppercase text-slate-500">Ventas No Facturadas</div>
+            <div class="text-2xl font-black mt-2">Bs {{ number_format($summary['non_invoiced_total'], 2) }}</div>
+            <div class="text-[11px] text-slate-500 mt-1">{{ $summary['non_invoiced_count'] }} ventas · Precio Base</div>
+        </div>
+        <div class="p-5 rounded-2xl bg-amber-50 border border-amber-200">
+            <div class="text-xs font-bold uppercase text-amber-800">Monto Acumulado 16%</div>
+            <div class="text-2xl font-black text-amber-700 mt-2">Bs {{ number_format($summary['tax_16_total'], 2) }}</div>
+            <div class="text-[11px] text-amber-700 mt-1">Recargo facturación acumulado</div>
         </div>
         <div class="p-5 rounded-2xl bg-emerald-50 border border-emerald-200">
-            <div class="text-xs font-bold uppercase text-emerald-700">Ingresos del Período</div>
-            <div class="text-3xl font-black text-emerald-600 mt-2">Bs {{ number_format($revenue, 2) }}</div>
-        </div>
-        <div class="p-5 rounded-2xl bg-white border border-slate-200">
-            <div class="text-xs font-bold uppercase text-slate-400">Ticket Promedio</div>
-            <div class="text-3xl font-black text-[#c2410c] mt-2">Bs {{ number_format($avgTicket, 2) }}</div>
+            <div class="text-xs font-bold uppercase text-emerald-700">Total General</div>
+            <div class="text-2xl font-black text-emerald-700 mt-2">Bs {{ number_format($summary['general_total'], 2) }}</div>
+            <div class="text-[11px] text-emerald-700 mt-1">{{ $summary['general_count'] }} ventas totales</div>
         </div>
     </div>
     <div class="p-6 rounded-2xl bg-white border border-slate-200">
@@ -1856,7 +2054,7 @@ class AcerocalSeeder extends Seeder
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
             @foreach($products as $p)
             <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                <div class="text-[10px] font-bold text-[#c2410c]">{{ $p->sku }} · {{ $p->profile_type }}</div>
+                <div class="text-[10px] font-bold text-[#1d4ed8]">{{ $p->sku }} · {{ $p->profile_type }}</div>
                 <div class="font-bold text-sm mt-1">{{ $p->name }}</div>
                 <div class="text-sm font-black mt-2">Bs {{ number_format($p->base_price_per_meter, 2) }} / {{ $p->unit_label }}</div>
             </div>
@@ -1885,7 +2083,7 @@ class AcerocalSeeder extends Seeder
                 </div>
                 <div class="mt-4 flex items-center justify-between">
                     <span class="font-black text-base">Bs {{ number_format($p->base_price_per_meter, 2) }}/{{ $p->unit_label }}</span>
-                    <button onclick="addProduct({{ $p->id }}, '{{ $p->name }}', {{ $p->base_price_per_meter }})" class="px-3 py-1.5 rounded-xl bg-[#c2410c] text-white text-xs font-bold uppercase">+ Agregar</button>
+                    <button onclick="addProduct({{ $p->id }}, '{{ $p->name }}', {{ $p->base_price_per_meter }})" class="px-3 py-1.5 rounded-xl bg-[#1d4ed8] text-white text-xs font-bold uppercase">+ Agregar</button>
                 </div>
             </div>
             @endforeach
@@ -1893,10 +2091,21 @@ class AcerocalSeeder extends Seeder
     </div>
     <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 space-y-4 h-fit">
         <h3 class="font-black italic uppercase">Pedido Actual</h3>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2">
+            <label class="font-bold uppercase text-slate-500 block">Clasificación de Venta</label>
+            <select id="billing-type" onchange="renderTotals()" class="w-full rounded-lg border border-slate-200 p-2 font-bold">
+                <option value="NO_FACTURADA">No Facturada (Precio Base)</option>
+                <option value="FACTURADA">Facturada (+16% Automático)</option>
+            </select>
+        </div>
         <div id="cart-list" class="text-xs text-slate-500">Selecciona productos del catálogo.</div>
-        <div class="pt-3 border-t flex justify-between font-black text-lg">
-            <span>Total:</span>
-            <span id="cart-total" class="text-[#c2410c]">Bs 0.00</span>
+        <div class="pt-3 border-t space-y-1 text-xs">
+            <div class="flex justify-between"><span>Base:</span><span id="cart-base">Bs 0.00</span></div>
+            <div class="flex justify-between text-[#1d4ed8]"><span>Recargo +16%:</span><span id="cart-tax">Bs 0.00</span></div>
+            <div class="flex justify-between font-black text-lg pt-1">
+                <span>Total:</span>
+                <span id="cart-total" class="text-[#1d4ed8]">Bs 0.00</span>
+            </div>
         </div>
     </div>
 </div>
@@ -1905,9 +2114,104 @@ const cart = [];
 function addProduct(id, name, price) {
     cart.push({ product_id: id, name, color_code: 'RAL-3009', gauge: '28', length_meters: 3.0, quantity: 10, subtotal: price * 30 });
     document.getElementById('cart-list').innerHTML = cart.map(i => '<div class="py-1 border-b">' + i.quantity + 'x ' + i.name + ' (3.0m) - Bs ' + i.subtotal.toFixed(2) + '</div>').join('');
-    document.getElementById('cart-total').textContent = 'Bs ' + cart.reduce((a,b)=>a+b.subtotal, 0).toFixed(2);
+    renderTotals();
+}
+function renderTotals() {
+    const base = cart.reduce((a,b)=>a+b.subtotal, 0);
+    const isFact = document.getElementById('billing-type').value === 'FACTURADA';
+    const tax = isFact ? Number((base * 0.16).toFixed(2)) : 0;
+    document.getElementById('cart-base').textContent = 'Bs ' + base.toFixed(2);
+    document.getElementById('cart-tax').textContent = 'Bs ' + tax.toFixed(2);
+    document.getElementById('cart-total').textContent = 'Bs ' + (base + tax).toFixed(2);
 }
 </script>
+@endsection
+`
+  );
+
+  root.file(
+    'resources/views/billing/index.blade.php',
+    `@extends('layouts.app')
+@section('content')
+<div class="space-y-6">
+    <div>
+        <p class="text-xs font-bold uppercase tracking-wider text-[#1d4ed8]">CONTROL EXCLUSIVO DE FACTURACIÓN (+16%)</p>
+        <h1 class="text-2xl font-black italic uppercase">VENTAS FACTURADAS ACERLIM ({{ $totals['count'] }})</h1>
+    </div>
+    <form method="GET" class="grid grid-cols-1 md:grid-cols-5 gap-3 bg-white p-4 rounded-2xl border border-slate-200 text-xs">
+        <input type="text" name="q" value="{{ request('q') }}" placeholder="Buscar factura o cliente..." class="rounded-xl border border-slate-200 px-3 py-2">
+        <input type="date" name="from" value="{{ request('from') }}" class="rounded-xl border border-slate-200 px-3 py-2">
+        <input type="date" name="to" value="{{ request('to') }}" class="rounded-xl border border-slate-200 px-3 py-2">
+        <select name="client_id" class="rounded-xl border border-slate-200 px-3 py-2">
+            <option value="ALL">Todos los clientes</option>
+            @foreach($clients as $c)
+                <option value="{{ $c->id }}" {{ request('client_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
+            @endforeach
+        </select>
+        <button type="submit" class="rounded-xl bg-[#1d4ed8] text-white font-bold uppercase px-4 py-2">Filtrar</button>
+    </form>
+    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 border-b">
+                <tr><th class="p-3">Factura</th><th class="p-3">Fecha</th><th class="p-3">Cliente</th><th class="p-3 text-right">Base</th><th class="p-3 text-right">Recargo 16%</th><th class="p-3 text-right">Total</th></tr>
+            </thead>
+            <tbody>
+                @foreach($sales as $s)
+                <tr class="border-b"><td class="p-3 font-bold text-[#1d4ed8]">{{ $s->invoice_number }}</td><td class="p-3">{{ $s->created_at?->format('d/m/Y H:i') }}</td><td class="p-3">{{ $s->client?->name }}</td><td class="p-3 text-right">Bs {{ number_format($s->base_total, 2) }}</td><td class="p-3 text-right text-amber-700 font-bold">+Bs {{ number_format($s->invoice_tax_amount, 2) }}</td><td class="p-3 text-right font-black">Bs {{ number_format($s->total, 2) }}</td></tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</div>
+@endsection
+`
+  );
+
+  root.file(
+    'resources/views/reports/index.blade.php',
+    `@extends('layouts.app')
+@section('content')
+<div class="space-y-6">
+    <div class="flex items-center justify-between">
+        <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-[#1d4ed8]">REPORTES Y EXPORTACIÓN CONTABLE</p>
+            <h1 class="text-2xl font-black italic uppercase">REPORTE DE VENTAS ACERLIM</h1>
+        </div>
+        <a href="{{ request()->fullUrlWithQuery(['export' => 'csv']) }}" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold uppercase">Exportar Excel (CSV)</a>
+    </div>
+    <form method="GET" class="grid grid-cols-1 md:grid-cols-5 gap-3 bg-white p-4 rounded-2xl border border-slate-200 text-xs">
+        <input type="date" name="from" value="{{ request('from') }}" class="rounded-xl border border-slate-200 px-3 py-2">
+        <input type="date" name="to" value="{{ request('to') }}" class="rounded-xl border border-slate-200 px-3 py-2">
+        <select name="client_id" class="rounded-xl border border-slate-200 px-3 py-2">
+            <option value="ALL">Todos los clientes</option>
+            @foreach($clients as $c)
+                <option value="{{ $c->id }}" {{ request('client_id') == $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
+            @endforeach
+        </select>
+        @if(auth()->user()->role === 'CONTADOR')
+            <div class="rounded-xl border border-blue-200 bg-blue-50 text-[#1d4ed8] px-3 py-2 font-bold uppercase">Solo Facturadas (+16%)</div>
+        @else
+            <select name="billing_type" class="rounded-xl border border-slate-200 px-3 py-2 font-bold">
+                <option value="ALL" {{ $requestedType === 'ALL' ? 'selected' : '' }}>Todas</option>
+                <option value="FACTURADA" {{ $requestedType === 'FACTURADA' ? 'selected' : '' }}>Facturadas (+16%)</option>
+                <option value="NO_FACTURADA" {{ $requestedType === 'NO_FACTURADA' ? 'selected' : '' }}>No Facturadas</option>
+            </select>
+        @endif
+        <button type="submit" class="rounded-xl bg-[#1d4ed8] text-white font-bold uppercase px-4 py-2">Aplicar</button>
+    </form>
+    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 border-b">
+                <tr><th class="p-3">Comprobante</th><th class="p-3">Fecha</th><th class="p-3">Cliente</th><th class="p-3">Tipo</th><th class="p-3 text-right">Base</th><th class="p-3 text-right">16%</th><th class="p-3 text-right">Total</th></tr>
+            </thead>
+            <tbody>
+                @foreach($sales as $s)
+                <tr class="border-b"><td class="p-3 font-bold">{{ $s->invoice_number }}</td><td class="p-3">{{ $s->created_at?->format('d/m/Y H:i') }}</td><td class="p-3">{{ $s->client?->name }}</td><td class="p-3">{{ $s->billing_type }}</td><td class="p-3 text-right">Bs {{ number_format($s->base_total, 2) }}</td><td class="p-3 text-right">Bs {{ number_format($s->invoice_tax_amount, 2) }}</td><td class="p-3 text-right font-black">Bs {{ number_format($s->total, 2) }}</td></tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</div>
 @endsection
 `
   );
@@ -1922,7 +2226,7 @@ function addProduct(id, name, price) {
         @foreach($coils as $coil)
         <div class="p-4 rounded-2xl bg-white border border-slate-200">
             <div class="font-bold">{{ $coil->coil_code }} · {{ $coil->color_code }} (Cal. {{ $coil->gauge }})</div>
-            <div class="text-sm text-[#c2410c] font-black mt-1">{{ $coil->remaining_meters }} / {{ $coil->initial_meters }} ml</div>
+            <div class="text-sm text-[#1d4ed8] font-black mt-1">{{ $coil->remaining_meters }} / {{ $coil->initial_meters }} ml</div>
             <div class="text-xs text-slate-400 mt-1">{{ $coil->supplier }} · Lote {{ $coil->lot_number }}</div>
         </div>
         @endforeach
@@ -1944,7 +2248,7 @@ function addProduct(id, name, price) {
             <div class="font-bold">{{ $order->order_number }} · {{ $order->client_name }}</div>
             <div class="text-xs text-slate-500">{{ $order->machine }} · {{ $order->total_meters }} ml</div>
         </div>
-        <span class="px-3 py-1 rounded-lg bg-orange-50 text-[#c2410c] text-xs font-bold uppercase">{{ $order->status }}</span>
+        <span class="px-3 py-1 rounded-lg bg-blue-50 text-[#1d4ed8] text-xs font-bold uppercase">{{ $order->status }}</span>
     </div>
     @endforeach
 </div>
@@ -1960,11 +2264,11 @@ function addProduct(id, name, price) {
 <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
     <table class="w-full text-xs text-left">
         <thead class="bg-slate-50 border-b">
-            <tr><th class="p-3">Factura</th><th class="p-3">Cliente</th><th class="p-3">Despacho</th><th class="p-3 text-right">Total</th></tr>
+            <tr><th class="p-3">Comprobante</th><th class="p-3">Tipo</th><th class="p-3">Cliente</th><th class="p-3">Despacho</th><th class="p-3 text-right">Base</th><th class="p-3 text-right">16%</th><th class="p-3 text-right">Total</th></tr>
         </thead>
         <tbody>
             @foreach($sales as $s)
-            <tr class="border-b"><td class="p-3 font-bold">{{ $s->invoice_number }}</td><td class="p-3">{{ $s->client->name }}</td><td class="p-3">{{ $s->dispatch_status }}</td><td class="p-3 text-right font-bold">Bs {{ number_format($s->total, 2) }}</td></tr>
+            <tr class="border-b"><td class="p-3 font-bold">{{ $s->invoice_number }}</td><td class="p-3">{{ $s->billing_type }}</td><td class="p-3">{{ $s->client->name }}</td><td class="p-3">{{ $s->dispatch_status }}</td><td class="p-3 text-right">Bs {{ number_format($s->base_total, 2) }}</td><td class="p-3 text-right">Bs {{ number_format($s->invoice_tax_amount, 2) }}</td><td class="p-3 text-right font-bold">Bs {{ number_format($s->total, 2) }}</td></tr>
             @endforeach
         </tbody>
     </table>
